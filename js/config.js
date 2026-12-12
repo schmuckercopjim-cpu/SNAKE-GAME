@@ -1,6 +1,6 @@
 // Zentrale Spiel-Konfiguration. Neue Schlangen, Welten und Avatare werden hier ergänzt.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const GAME = {
   arena: 3600,          // Kantenlänge des quadratischen Spielfelds (Weltpixel)
@@ -53,19 +53,46 @@ export const SKINS = [
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
+// Themenwelten. Neue Welt = neuer Eintrag hier (+ Deko-Grafiken in sprites.js, Musik in music.js).
+// tile: Bodenart · decor: Deko-Grafiken · bigFood: Grafik für große Futterstücke · ambient: Wetter/Stimmung
+// season: Monate (1–12), in denen die Welt als "passend zur Jahreszeit" markiert wird
 export const WORLDS = [
   {
-    id: 'meadow', name: 'Blumenwiese', available: true,
-    ground: '#7fd45c', ground2: '#74ca52', tuft: '#5fb540', outside: '#3f8a35', fence: '#2f6e2a',
+    id: 'meadow', name: 'Blumenwiese', available: true, tile: 'grass', desc: 'Bunte Wiese mit Blumen, Pilzen und Büschen.',
+    ground: '#7fd45c', ground2: '#74ca52', tuft: '#5fb540', outside: '#3f8a35', fence: '#2f6e2a', fenceDash: 'rgba(255,255,255,0.35)',
     flowers: ['#ffffff', '#ffe066', '#ff8fb6', '#9fd8ff'],
     food: ['#ff5e7a', '#ffb13b', '#ffe24a', '#4fc3ff', '#b57cff', '#ff7ad9', '#ffffff'],
-    decor: ['bush', 'mushroom', 'stone', 'tree'],
+    decor: ['bush', 'mushroom', 'stone', 'tree'], ambient: 'butterflies', season: [5, 6, 7, 8, 9],
+    look: 'linear-gradient(135deg,#8fe06a,#3fae45)',
   },
-  { id: 'halloween', name: 'Halloween', available: false, phase: 4 },
-  { id: 'xmas',      name: 'Weihnachten', available: false, phase: 4 },
-  { id: 'easter',    name: 'Ostern', available: false, phase: 4 },
+  {
+    id: 'halloween', name: 'Halloween', available: true, tile: 'spooky', desc: 'Kürbisse, freundliche Geister und Glühwürmchen in der Dämmerung.',
+    ground: '#3f6150', ground2: '#3a5a4a', tuft: '#2c4a3b', outside: '#1d1830', fence: '#4b3570', fenceDash: 'rgba(255,170,60,0.5)',
+    flowers: ['#ff8a1f', '#c0392b', '#f1c40f', '#8e5a2b'],
+    food: ['#ff8a1f', '#b57cff', '#9dff5a', '#ffe14d', '#ff5ea8'],
+    decor: ['pumpkin', 'ghost', 'grave', 'spookytree'], bigFood: 'candy', ambient: 'fireflies', season: [10, 11],
+    vignette: 'rgba(25,10,50,0.55)', bob: ['ghost'],
+    look: 'linear-gradient(135deg,#ff8a1f,#45305c)',
+  },
+  {
+    id: 'xmas', name: 'Weihnachten', available: true, tile: 'snow', desc: 'Schnee, Tannenbäume, Schneemänner und Geschenke.',
+    ground: '#eef6ff', ground2: '#e4eefa', tuft: '#c9dcf0', outside: '#8fb6dc', fence: '#8b5a2b', fenceDash: 'rgba(255,255,255,0.9)',
+    flowers: ['#e8343b', '#2fae4a'],
+    food: ['#e8343b', '#ffcf3f', '#2fae4a', '#3a86ff', '#b57cff', '#ff7ad9'],
+    decor: ['xtree', 'snowman', 'gift', 'candycane'], bigFood: 'present', ambient: 'snow', season: [12, 1],
+    look: 'linear-gradient(135deg,#bfe6ff,#e8343b)',
+  },
+  {
+    id: 'easter', name: 'Ostern', available: true, tile: 'spring', desc: 'Frühlingswiese mit Ostereiern, Tulpen und Hasen.',
+    ground: '#9be37a', ground2: '#90d86f', tuft: '#74c257', outside: '#5aa84f', fence: '#f2d7a6', fenceDash: 'rgba(255,255,255,0.9)',
+    flowers: ['#ffb3d9', '#b3e6ff', '#fff3a3', '#d9b3ff', '#ffffff'],
+    food: ['#ff8fc7', '#7fd1ff', '#ffe066', '#b98cff', '#7dffb0', '#ffb36b'],
+    decor: ['bunny', 'bigegg', 'tulips', 'basket'], bigFood: 'egg', ambient: 'petals', season: [3, 4],
+    look: 'linear-gradient(135deg,#ffb3d9,#b3e6ff)',
+  },
 ];
 export const worldById = (id) => WORLDS.find((w) => w.id === id && w.available) || WORLDS[0];
+export const seasonalWorld = (month = new Date().getMonth() + 1) => WORLDS.find((w) => w.available && w.season?.includes(month));
 
 export const AVATARS = ['🐸', '🦊', '🐼', '🐯', '🦁', '🐵', '🐨', '🐰', '🦄', '🐲', '🐙', '🦖', '🐧', '🐶', '🐱', '🦉'];
 export const AVATAR_COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#9775fa', '#f783ac', '#20c997'];
@@ -75,6 +102,7 @@ export const ENEMY_NAMES = ['Zischi', 'Schlängel', 'Kringel', 'Nudel', 'Wurmi',
 
 export const DEFAULT_SETTINGS = {
   sound: true,
+  music: true,
   quality: 'auto',      // auto | hoch | sparsam
   control: 'joystick',  // joystick | finger
   boostSide: 'right',   // right | left

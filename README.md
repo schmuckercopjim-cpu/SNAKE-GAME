@@ -2,7 +2,9 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 3 – Schlangen-Shop (Version 0.3.0)**
+**Stand: Phase 4 – Themenwelten (Version 0.4.0)**
+
+▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
 
 ---
 
@@ -26,6 +28,29 @@ Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad –
 | Computer | Maus zeigen oder Pfeiltasten / WASD | Maustaste oder Leertaste |
 
 Pause: ❚❚-Knopf oben rechts (oder `Esc`/`P`). Die Sprint-Energie (gelber Ring) lädt sich von selbst wieder auf.
+
+---
+
+## Themenwelten (Phase 4)
+
+| Welt | Deko | Großes Futter | Wetter / Stimmung | Musik |
+|---|---|---|---|---|
+| 🌼 Blumenwiese | Büsche, Pilze, Bäume, Steine | – | Schmetterlinge | fröhlich, C-Dur |
+| 🎃 Halloween | lachende Kürbisse, schwebende Geister, „Buh!“-Steine, knorrige Bäume | Bonbons | Glühwürmchen, Dämmerung | gruselig-lustig, a-Moll |
+| 🎄 Weihnachten | Tannenbäume, Schneemänner, Geschenke, Zuckerstangen | Geschenke | Schneefall | Glöckchen, G-Dur |
+| 🐰 Ostern | Hasen, bemalte Eier, Tulpen, Osterkörbe | Ostereier | Blütenblätter | verspielt, F-Dur |
+
+* Auswahl über **Welten** im Menü oder den Welt-Knopf unter „Spielen“.
+* Die zur Jahreszeit passende Welt ist markiert („Passt zur Jahreszeit!“).
+* Alle Welten sind von Anfang an frei wählbar.
+* Musik kann in den Einstellungen separat vom Ton abgeschaltet werden.
+* Alle Grafiken und Melodien entstehen im Code – nichts wird nachgeladen, alles funktioniert offline.
+* Eine gespeicherte Runde wird immer in ihrer ursprünglichen Welt fortgesetzt.
+
+**Neue Welt hinzufügen:**
+1. Eintrag in `WORLDS` (`js/config.js`): Farben, `tile`, `decor`, `bigFood`, `ambient`, `season`.
+2. Neue Deko-Grafiken in `decor()` in `js/game/sprites.js` (ggf. neue Bodenart in `groundTile()`).
+3. Melodie in `SONGS` in `js/music.js` (32 Achtel, MIDI-Notennummern).
 
 ---
 
@@ -114,13 +139,14 @@ snake-adventure/
 │   ├── storage.js      IndexedDB: Profile, Runden, Sicherungen (Fallback: localStorage)
 │   ├── profiles.js     Profile prüfen/speichern, Export/Import, automatische Sicherungen
 │   ├── audio.js        Soundeffekte per Web Audio (keine Dateien nötig)
+│   ├── music.js        Hintergrundmusik pro Welt (Web Audio)
 │   └── game/
 │       ├── game.js     Spielschleife, Kollisionen, Kamera, Zeichnen
 │       ├── snake.js    Schlangen-Bewegung und Wachstum
 │       ├── ai.js       Gegner-KI
 │       ├── input.js    Touch-Joystick, Maus, Tastatur
 │       ├── skinfx.js   Skin-Aussehen: Effekte, Accessoires, Spuren, Shop-Vorschau
-│       └── sprites.js  Vorgerenderte Grafiken (Kugeln, Edelsteine, Deko, Boden)
+│       └── sprites.js  Vorgerenderte Grafiken: Kugeln, Edelsteine, Deko & Böden aller Welten
 └── assets/             (für spätere Icons, Sounds, Grafiken)
 ```
 
@@ -156,6 +182,12 @@ python3 -m http.server 8080
 - [x] Größere Schlange rammen → Runde endet, Ergebnisfenster
 - [x] Seite neu laden → Profile, Edelsteine und Rekorde sind noch da
 - [x] App in den Hintergrund → Spiel pausiert automatisch und speichert
+
+### Testliste Phase 4
+- [x] Welten-Seite mit Vorschaubildern, Auswahl wird pro Profil gespeichert
+- [x] Jede Welt im Spiel: eigener Boden, eigene Deko, großes Themenfutter, Wetter, Musik
+- [x] Leistung in allen Welten mit großer Schlange: 3–6 ms pro Bild
+- [x] Fortgesetzte Runde bleibt in ihrer Welt
 
 ### Testliste Phase 3
 - [x] Shop zeigt alle Schlangen mit animierter Vorschau, Preis bzw. Fortschrittsbalken
@@ -200,6 +232,6 @@ ohne Internet sofort startet.
 | 1 | Menü, Profile, Schlange, Futter, Wachstum, Punkte, KI-Gegner, Touch, erste Welt | ✅ fertig |
 | 2 | Spielstand fortsetzen, Backup/Export/Import, Speicher-Härtung | ✅ fertig |
 | 3 | Edelstein-Shop, Skins freischalten | ✅ fertig |
-| 4 | Welten: Halloween, Weihnachten, Ostern | ⏳ |
+| 4 | Welten: Halloween, Weihnachten, Ostern | ✅ fertig |
 | 5 | Power-ups, Erfolge, Herausforderungen, tägliche Ziele | ⏳ |
 | 6 | PWA, Service Worker, Offline-Schnellstart, App-Icon | ⏳ |

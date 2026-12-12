@@ -190,6 +190,7 @@ export class Game {
 
   // ---------- Schleife ----------
   pause() {
+    this.o.music?.stop();
     if (!this.running) return;
     this.running = false;
     cancelAnimationFrame(this.raf);
@@ -198,6 +199,7 @@ export class Game {
   resume() {
     if (this.running || this.over && this.endTimer <= 0) return;
     this.running = true;
+    if (!this.over) this.o.music?.play(this.world.id);
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -418,6 +420,7 @@ export class Game {
       this.over = true;
       this.endTimer = 1.6;
       this.audio.play('lose');
+      this.o.music?.stop();
     } else {
       this.respawns.push(rand(2, 4));
     }
@@ -488,16 +491,18 @@ export class Game {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = this.world.fence; ctx.lineWidth = 34;
     ctx.strokeRect(-half - 17, -half - 17, GAME.arena + 34, GAME.arena + 34);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 5;
+    ctx.strokeStyle = this.world.fenceDash || 'rgba(255,255,255,0.35)'; ctx.lineWidth = 5;
     ctx.setLineDash([26, 22]);
     ctx.strokeRect(-half - 17, -half - 17, GAME.arena + 34, GAME.arena + 34);
     ctx.setLineDash([]);
 
     const inView = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
 
+    const bob = this.world.bob || [];
     for (const d of this.decor) {
       if (!inView(d.x, d.y, d.s)) continue;
-      ctx.drawImage(SP.decor(d.type, this.world), d.x - d.s / 2, d.y - d.s / 2, d.s, d.s);
+      const oy = bob.includes(d.type) ? Math.sin(this.time * 2 + d.x) * 8 : 0;
+      ctx.drawImage(SP.decor(d.type, this.world), d.x - d.s / 2, d.y - d.s / 2 + oy, d.s, d.s);
     }
 
     // Futter und Edelsteine
@@ -510,6 +515,11 @@ export class Game {
         const s = 40 * pulse;
         ctx.drawImage(gemImg, f.x - s / 2, f.y - s / 2 + Math.sin(t * 3 + f.phase) * 3, s, s);
       } else {
+        if (!f.dropped && f.value >= 3 && this.world.bigFood) {
+          const s = f.r * 4.2 * pulse;
+          ctx.drawImage(SP.bigFood(this.world.bigFood), f.x - s / 2, f.y - s / 2, s, s);
+          continue;
+        }
         const s = f.r * 3.4 * pulse;
         if (f.dropped && f.life < 3) ctx.globalAlpha = Math.max(0, f.life / 3);
         ctx.drawImage(SP.orb(f.color), f.x - s / 2, f.y - s / 2, s, s);
@@ -541,8 +551,10 @@ export class Game {
     }
     ctx.globalAlpha = 1;
 
-    // ---- Bildschirm-Koordinaten: Namen, Texte, Joystick ----
+    // ---- Bildschirm-Koordinaten: Stimmung, Namen, Texte, Joystick ----
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.drawAmbient(ctx, W, H, sc);
+    if (this.world.vignette && this.quality === 'high') ctx.drawImage(SP.vignette(this.world.vignette), 0, 0, W, H);
     const toS = (x, y) => [(x - cx) * sc + W / 2, (y - cy) * sc + H / 2];
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -580,6 +592,43 @@ export class Game {
       if (d > 62) { dx = dx / d * 62; dy = dy / d * 62; }
       ctx.fillStyle = 'rgba(255,255,255,0.65)';
       ctx.beginPath(); ctx.arc(j.ox + dx, j.oy + dy, 28, 0, 6.29); ctx.fill();
+    }
+  }
+
+  // Wetter/Stimmung: Schneeflocken, Glühwürmchen, Blütenblätter, Schmetterlinge.
+  // Bildschirmkoordinaten + leichte Parallaxe – sehr günstig zu zeichnen.
+  drawAmbient(ctx, W, H, sc) {
+    const type = this.world.ambient;
+    if (!type) return;
+    const want = { snow: 70, fireflies: 22, petals: 18, butterflies: 6 }[type] * (this.quality === 'high' ? 1 : 0.5) | 0;
+    const a = this.amb || (this.amb = []);
+    while (a.length < want) a.push({ x: Math.random() * W, y: Math.random() * H, s: 0.5 + Math.random(), ph: Math.random() * 6.28 });
+    if (a.length > want) a.length = want;
+    const dx = this.ambCam ? (this.cam.x - this.ambCam.x) * sc : 0, dy = this.ambCam ? (this.cam.y - this.ambCam.y) * sc : 0;
+    this.ambCam = { x: this.cam.x, y: this.cam.y };
+    const t = this.time, dt = Math.min(0.05, t - (this.ambT ?? t)); this.ambT = t;
+    for (const q of a) {
+      q.x -= dx * 0.6 * q.s; q.y -= dy * 0.6 * q.s;
+      if (type === 'snow') { q.y += 40 * q.s * dt; q.x += Math.sin(t + q.ph) * 15 * dt; }
+      else if (type === 'fireflies') { q.x += Math.cos(t * 0.7 + q.ph) * 20 * dt; q.y += Math.sin(t * 0.9 + q.ph) * 20 * dt; }
+      else if (type === 'petals') { q.y += 25 * q.s * dt; q.x += 30 * dt; }
+      else { q.x += Math.cos(t * 0.5 + q.ph) * 40 * dt; q.y += Math.sin(t * 0.8 + q.ph) * 30 * dt; }
+      q.x = ((q.x % (W + 40)) + W + 40) % (W + 40); q.y = ((q.y % (H + 40)) + H + 40) % (H + 40);
+      const x = q.x - 20, y = q.y - 20;
+      if (type === 'snow') {
+        ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.strokeStyle = 'rgba(110,150,200,0.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 2 + q.s * 2, 0, 6.29); ctx.fill(); ctx.stroke();
+      } else if (type === 'fireflies') {
+        ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 2 + q.ph));
+        ctx.drawImage(SP.orb('#d9ff6b', 32), x - 9, y - 9, 18, 18);
+        ctx.globalAlpha = 1;
+      } else if (type === 'petals') {
+        ctx.fillStyle = q.ph > 3 ? 'rgba(255,170,210,0.85)' : 'rgba(255,255,255,0.85)';
+        ctx.beginPath(); ctx.ellipse(x, y, 5 * q.s + 2, 2.5 * q.s + 1, t * 2 + q.ph, 0, 6.29); ctx.fill();
+      } else {
+        const flap = Math.abs(Math.sin(t * 10 + q.ph)) * 6 + 2;
+        ctx.fillStyle = ['#ff8fb6', '#ffe066', '#9fd8ff'][(q.ph * 10 | 0) % 3];
+        ctx.beginPath(); ctx.ellipse(x - flap / 2, y, flap / 2 + 1, 5, 0, 0, 6.29); ctx.ellipse(x + flap / 2, y, flap / 2 + 1, 5, 0, 0, 6.29); ctx.fill();
+      }
     }
   }
 
@@ -626,6 +675,7 @@ export class Game {
 
   destroy() {
     this.pause();
+    this.o.music?.stop();
     this.input.destroy();
     window.removeEventListener('resize', this.onResize);
   }

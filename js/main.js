@@ -2,8 +2,10 @@
 // Die Spiel-Engine wird erst beim Tippen auf "Spielen" nachgeladen – so startet die App schneller.
 import * as store from './storage.js';
 import * as P from './profiles.js';
-import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, skinById, worldById, VERSION } from './config.js';
+import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, skinById, worldById, seasonalWorld, VERSION } from './config.js';
 import { Audio } from './audio.js';
+import { Music } from './music.js';
+import * as SP from './game/sprites.js';
 import { drawPreview } from './game/skinfx.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,6 +14,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const { MAX_PROFILES } = P;
 
 const audio = new Audio();
+const music = new Music(audio);
+const applySound = () => { audio.enabled = current.settings.sound; music.enabled = current.settings.music; };
 let profiles = [];
 let current = null;
 let game = null;
@@ -70,7 +74,7 @@ function renderProfiles(lastId) {
 async function selectProfile(id) {
   current = profiles.find((p) => p.id === id);
   if (!current) return;
-  audio.enabled = current.settings.sound;
+  applySound();
   audio.play('click');
   savedRound = await P.loadRound(id);
   P.setLastId(id).catch(() => {});
@@ -145,7 +149,7 @@ const TILES = [
   { id: 'manage', ic: '🛠️', t: 'Profile verwalten', c: '#14b8a6' },
   { id: 'shop', ic: '🛒', t: 'Schlangen-Shop', c: '#ff9f1c' },
   { id: 'mysnakes', ic: '🐍', t: 'Meine Schlangen', c: '#2fb84f' },
-  { id: 'worlds', ic: '🌍', t: 'Welten', c: '#8e6cff', soon: 'mehr bald' },
+  { id: 'worlds', ic: '🌍', t: 'Welten', c: '#8e6cff' },
   { id: 'rewards', ic: '🎁', t: 'Belohnungen', c: '#f0569e' },
   { id: 'achievements', ic: '🏆', t: 'Erfolge', c: '#e8a400', soon: 'Phase 5' },
   { id: 'settings', ic: '⚙️', t: 'Einstellungen', c: '#5c6cfa' },
@@ -159,6 +163,7 @@ function renderMenu() {
   const sr = savedRound;
   $('#btn-play').textContent = sr ? '▶ Weiterspielen' : '▶ Spielen';
   $('#btn-new').hidden = !sr;
+  $('#m-world').textContent = '🌍 ' + worldById(sr?.world || p.progress.selectedWorld).name;
   $('#m-best').textContent = sr
     ? `Deine Runde ist gespeichert: Länge ${sr.player.g.length / 2} · ${sr.stats.score} Punkte`
     : p.progress.highscore ? `Dein Rekord: ${p.progress.highscore} Punkte` : 'Friss Kugeln und werde die längste Schlange!';
@@ -178,7 +183,7 @@ const PAGES = {
   manage: { title: 'Profile verwalten', html: manageHtml, bind: bindManage },
   shop: { title: 'Schlangen-Shop', html: shopHtml, bind: bindShop },
   mysnakes: { title: 'Meine Schlangen', html: mySnakesHtml, bind: bindMySnakes },
-  worlds: { title: 'Welten', html: worldsHtml },
+  worlds: { title: 'Welten', html: worldsHtml, bind: bindWorlds },
   rewards: { title: 'Belohnungen', html: rewardsHtml },
   achievements: { title: 'Erfolge', html: achievementsHtml },
   backup: { title: 'Spielstände sichern', html: backupHtml, bind: bindBackup },
@@ -196,6 +201,7 @@ function openPage(id) {
 
 const SETTINGS_UI = [
   ['sound', 'Ton', [[true, 'An'], [false, 'Aus']]],
+  ['music', 'Musik', [[true, 'An'], [false, 'Aus']]],
   ['control', 'Steuerung', [['joystick', 'Joystick'], ['finger', 'Finger folgen']]],
   ['boostSide', 'Sprint-Knopf', [['left', 'Links'], ['right', 'Rechts']]],
   ['difficulty', 'Gegner', [['leicht', 'Leicht'], ['normal', 'Normal'], ['schwer', 'Schwer']]],
@@ -225,7 +231,7 @@ function bindSettings() {
   $$('#page-body [data-k]').forEach((b) => b.onclick = () => {
     const k = b.dataset.k, raw = b.dataset.v;
     current.settings[k] = raw === 'true' ? true : raw === 'false' ? false : raw;
-    audio.enabled = current.settings.sound;
+    applySound();
     audio.play('click');
     P.save(current);
     openPage('settings');
@@ -339,15 +345,41 @@ function bindMySnakes() {
   $$('[data-skin-card]').forEach((c) => c.onclick = () => useSkin(c.dataset.skinCard, 'mysnakes'));
 }
 
-const WORLD_LOOK = {
-  meadow: 'linear-gradient(135deg,#7fd45c,#3fae45)', halloween: 'linear-gradient(135deg,#ff8a1f,#45305c)',
-  xmas: 'linear-gradient(135deg,#9fdcff,#e8343b)', easter: 'linear-gradient(135deg,#ffb3d9,#b3e6ff)',
-};
 function worldsHtml() {
-  return `<div class="cards">${WORLDS.map((w) => `
-    <div class="world-card ${w.id === current.progress.selectedWorld ? 'sel' : ''}" style="background:${WORLD_LOOK[w.id]}">
-      ${esc(w.name)}<small>${w.available ? (w.id === current.progress.selectedWorld ? 'Ausgewählt' : 'Verfügbar') : 'Kommt bald'}</small>
-    </div>`).join('')}</div>`;
+  const sel = current.progress.selectedWorld, season = seasonalWorld();
+  return `<div class="cards worlds">${WORLDS.filter((w) => w.available).map((w) => `
+    <div class="scard world ${w.id === sel ? 'sel' : ''}" data-world="${w.id}">
+      ${season?.id === w.id ? '<span class="season">Passt zur Jahreszeit!</span>' : ''}
+      <canvas width="360" height="180" data-wprev="${w.id}"></canvas>
+      <b>${esc(w.name)}</b><small class="desc">${esc(w.desc)}</small>
+      ${w.id === sel ? '<span class="tag ok">✔ Ausgewählt</span>' : '<span class="tag">Antippen zum Wählen</span>'}
+    </div>`).join('')}</div>
+  <p class="note" style="margin-top:16px">Jede Welt hat eigene Deko, eigenes Futter, eigenes Wetter und eigene Musik.</p>`;
+}
+
+function bindWorlds() {
+  $$('[data-world]').forEach((c) => c.onclick = () => {
+    current.progress.selectedWorld = c.dataset.world;
+    P.save(current); audio.play('click'); openPage('worlds');
+  });
+  $$('canvas[data-wprev]').forEach((c) => drawWorldPreview(c, worldById(c.dataset.wprev)));
+}
+
+// Kleines Standbild einer Welt
+function drawWorldPreview(c, w) {
+  const x = c.getContext('2d'), W = c.width, H = c.height;
+  x.save(); x.scale(0.6, 0.6);
+  x.fillStyle = x.createPattern(SP.groundTile(w, 'hoch'), 'repeat'); x.fillRect(0, 0, W / 0.6, H / 0.6);
+  x.restore();
+  x.fillStyle = w.fence; x.fillRect(0, H - 14, W, 14);
+  x.fillStyle = w.fenceDash; for (let i = 6; i < W; i += 22) x.fillRect(i, H - 9, 12, 4);
+  [[w.decor[0], 50, 70, 90], [w.decor[1], 300, 60, 80], [w.decor[2], 200, 120, 70], [w.decor[3], 120, 135, 64]]
+    .forEach(([t, px, py, sz]) => x.drawImage(SP.decor(t, w), px - sz / 2, py - sz / 2, sz, sz));
+  w.food.forEach((col, i) => x.drawImage(SP.orb(col), 150 + (i % 3) * 32 - 12, 40 + Math.floor(i / 3) * 30 - 12, 24, 24));
+  if (w.bigFood) x.drawImage(SP.bigFood(w.bigFood), 236, 30, 44, 44);
+  if (w.ambient === 'snow') { x.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { x.beginPath(); x.arc((i * 73) % W, (i * 41) % H, 2 + (i % 3), 0, 7); x.fill(); } }
+  if (w.ambient === 'fireflies') for (let i = 0; i < 10; i++) x.drawImage(SP.orb('#d9ff6b', 32), (i * 97) % W - 8, (i * 53) % H - 8, 16, 16);
+  if (w.vignette) x.drawImage(SP.vignette(w.vignette), 0, 0, W, H);
 }
 
 function statsHtml() {
@@ -571,7 +603,7 @@ async function startGame(resume = false) {
   starting = true;
   try {
     audio.unlock();
-    audio.enabled = current.settings.sound;
+    applySound();
     if (!gameModule) gameModule = await import('./game/game.js');
     const pr = current.progress;
     let snap = null;
@@ -594,6 +626,7 @@ async function startGame(resume = false) {
       world: worldById(snap?.world || pr.selectedWorld),
       settings: current.settings,
       audio,
+      music,
       onGem: () => {
         pr.gems++;
         if (performance.now() - lastGemSave > 1500) { lastGemSave = performance.now(); saveLive(); }
