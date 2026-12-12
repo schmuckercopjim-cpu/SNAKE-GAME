@@ -1,6 +1,6 @@
 // Zentrale Spiel-Konfiguration. Neue Schlangen, Welten und Avatare werden hier ergänzt.
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 
 export const GAME = {
   arena: 3600,          // Kantenlänge des quadratischen Spielfelds (Weltpixel)
@@ -10,6 +10,9 @@ export const GAME = {
   enemyCount: 8,
   startMass: 14,
   maxMass: 600,
+  finaleTime: 60,       // Sekunden, die eine Runde nach Erreichen der Maximallänge noch läuft
+  finishBonus: 500,     // Extra-Punkte für das Erreichen der Maximallänge
+  finishGems: 25,       // Extra-Edelsteine für eine geschaffte Runde
   giantSize: 590,   // ab hier gelten alle Schlangen als gleich groß ("Riesen") – keiner kann den anderen fressen
   baseSpeed: 165,
   boostSpeed: 285,
@@ -75,6 +78,15 @@ export const SKINS = [
   // Level-Schlange: wird mit Level 5 freigeschaltet (level = benötigtes Level)
   { id: 'truck',     name: 'Brummi-LKW',   colors: ['#3a86ff', '#ff9f1c', '#2fae4a', '#b57cff'], cab: '#e8343b', stripe: 7, price: 0, level: 5, shape: 'truck', fx: ['trail'], trail: ['#d5dbe0', '#b8c1c9', '#eef1f4'], trailShape: 'smoke',
     desc: 'Tröööt! Ein Laster mit Anhänger. Ab Level 5.' },
+  { id: 'zebra',     name: 'Zebra',        colors: ['#ffffff', '#2d2d3a'], stripe: 1, price: 0, level: 9,
+    desc: 'Schwarz-weiß gestreift wie in der Savanne. Ab Level 9.' },
+  { id: 'tiger',     name: 'Tiger',        colors: ['#ff9f1c', '#ff9f1c', '#2d2d3a'], stripe: 1, price: 0, level: 15, fx: ['shine'],
+    desc: 'Der König des Bambuswalds. Ab Level 15.' },
+  { id: 'penguin',   name: 'Pinguin',      colors: ['#2d2d3a', '#ffffff', '#2d2d3a', '#ffd23f'], stripe: 2, price: 0, level: 25, acc: 'crystal', fx: ['trail'], trail: ['#ffffff'], trailShape: 'snow',
+    desc: 'Bereit für die Antarktis. Ab Level 25.' },
+  // Belohnung für die erste Runde mit Maximallänge
+  { id: 'champion',  name: 'Champion',     colors: ['#ffd23f', '#ff4d6d', '#b57cff', '#3a86ff'], stripe: 2, price: 0, reward: 'finish1', acc: 'crown', fx: ['shift', 'sparkle'],
+    desc: 'Nur für Schlangen, die die volle Länge geschafft haben.' },
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
@@ -144,7 +156,7 @@ export const WORLDS = [
     ground: '#eef6ff', ground2: '#e4eefa', tuft: '#c9dcf0', outside: '#8fb6dc', fence: '#8b5a2b', fenceDash: 'rgba(255,255,255,0.9)',
     flowers: ['#e8343b', '#2fae4a'],
     food: ['#e8343b', '#ffcf3f', '#2fae4a', '#3a86ff', '#b57cff', '#ff7ad9'],
-    decor: ['xtree', 'snowman', 'gift', 'candycane'], bigFood: 'present', ambient: 'snow', season: [12, 1],
+    decor: ['xtree', 'snowman', 'gift', 'candycane'], bigFood: 'present', ambient: 'snow', season: [12, 1], holly: true,
     look: 'linear-gradient(135deg,#bfe6ff,#e8343b)',
   },
   {
@@ -153,7 +165,89 @@ export const WORLDS = [
     flowers: ['#ffb3d9', '#b3e6ff', '#fff3a3', '#d9b3ff', '#ffffff'],
     food: ['#ff8fc7', '#7fd1ff', '#ffe066', '#b98cff', '#7dffb0', '#ffb36b'],
     decor: ['bunny', 'bigegg', 'tulips', 'basket'], bigFood: 'egg', ambient: 'petals', season: [3, 4],
-    look: 'linear-gradient(135deg,#ffb3d9,#b3e6ff)',
+    look: 'linear-gradient(135deg,#ffb3d9,#b3e6ff)', eggs: true,
+  },
+
+  // ---------- Weltreise: eine Welt nach der anderen, passend zu den Kontinenten ----------
+  {
+    id: 'alps', name: 'Alpen', continent: '🇪🇺 Europa', available: true, level: 8, tile: 'grass', desc: 'Almwiesen mit Tannen, Kühen, Edelweiß und Berghütten.',
+    ground: '#8ed866', ground2: '#84cf5c', tuft: '#69b848', outside: '#7d93ab', fence: '#7a5230', fenceDash: 'rgba(255,255,255,0.6)',
+    flowers: ['#ffffff', '#ffe066', '#c9a2ff', '#ff8fb6'],
+    food: ['#ff5e7a', '#ffe24a', '#4fc3ff', '#b57cff', '#ffffff', '#ffb13b'],
+    decor: ['fir', 'chalet', 'cow', 'edelweiss'], bigFood: 'cheese', ambient: 'butterflies',
+    look: 'linear-gradient(135deg,#9fe07a,#7d93ab)',
+  },
+  {
+    id: 'savanna', name: 'Savanne', continent: '🌍 Afrika', available: true, level: 10, tile: 'grass', desc: 'Weites, goldenes Gras mit Giraffen, Elefanten und Schirmakazien.',
+    ground: '#d8c46c', ground2: '#cfba61', tuft: '#ae9643', outside: '#c9862f', fence: '#7a5230', fenceDash: 'rgba(255,230,160,0.7)',
+    flowers: ['#ff9f1c', '#ffe066', '#ffffff'],
+    food: ['#ff5e7a', '#ff9f1c', '#4fc3ff', '#7dffb0', '#b57cff', '#ffffff'],
+    decor: ['acacia', 'giraffe', 'elephant', 'savgrass'], bigFood: 'melon', ambient: null,
+    look: 'linear-gradient(135deg,#ffd36b,#c9862f)',
+  },
+  {
+    id: 'sahara', name: 'Wüste Sahara', continent: '🌍 Afrika', available: true, level: 12, tile: 'sand', desc: 'Heiße Dünen, Pyramiden, Kamele und eine grüne Oase.',
+    ground: '#f0c87a', ground2: '#e9bf6d', tuft: '#d6a756', outside: '#e0a040', fence: '#a0662f', fenceDash: 'rgba(255,240,200,0.8)',
+    flowers: ['#c9a36a', '#b08850', '#e8d2a0'],
+    food: ['#ff5e7a', '#4fc3ff', '#7dffb0', '#b57cff', '#ff7ad9', '#ffffff'],
+    decor: ['pyramid', 'camel', 'dune', 'oasis'], bigFood: 'dates', ambient: null,
+    look: 'linear-gradient(135deg,#ffe0a0,#e0a040)',
+  },
+  {
+    id: 'sakura', name: 'Kirschblüten-Garten', continent: '🌏 Asien', available: true, level: 14, tile: 'spring', desc: 'Rosa Kirschbäume, Pagoden, Tore und leuchtende Laternen.',
+    ground: '#a7dd8a', ground2: '#9dd480', tuft: '#80c26a', outside: '#5b8f6a', fence: '#c0392b', fenceDash: 'rgba(255,255,255,0.85)',
+    flowers: ['#ffc4dd', '#ffffff', '#ff9cc6'],
+    food: ['#ff8fc7', '#ffffff', '#ffe066', '#b98cff', '#7fd1ff', '#ff5e7a'],
+    decor: ['sakura', 'pagoda', 'torii', 'lantern'], bigFood: 'mochi', ambient: 'petals',
+    look: 'linear-gradient(135deg,#ffc4dd,#c0392b)',
+  },
+  {
+    id: 'bamboo', name: 'Bambuswald', continent: '🌏 Asien', available: true, level: 16, tile: 'grass', desc: 'Hoher Bambus, Pandas, Lotusblüten und ruhige Steine.',
+    ground: '#72c25c', ground2: '#69b853', tuft: '#4f9a3e', outside: '#2f6b35', fence: '#9cbf4a', fenceDash: 'rgba(255,255,255,0.5)',
+    flowers: ['#ffffff', '#ffb3d9'],
+    food: ['#ff5e7a', '#ffe24a', '#ffffff', '#4fc3ff', '#b57cff', '#ff9f1c'],
+    decor: ['bamboo', 'panda', 'lotus', 'zenstone'], ambient: 'fireflies',
+    look: 'linear-gradient(135deg,#a6e36a,#2f6b35)',
+  },
+  {
+    id: 'canyon', name: 'Grand Canyon', continent: '🌎 Nordamerika', available: true, level: 18, tile: 'sand', desc: 'Rote Felsen, Kakteen, Steinbögen und rollende Steppenläufer.',
+    ground: '#e0915a', ground2: '#d8884f', tuft: '#c0703c', outside: '#9c4f2a', fence: '#6b3a1f', fenceDash: 'rgba(255,220,180,0.6)',
+    flowers: ['#8b5a2b', '#a8693a', '#f2c94c'],
+    food: ['#ffe14d', '#4fc3ff', '#7dffb0', '#ffffff', '#b57cff', '#ff7ad9'],
+    decor: ['cactus', 'mesa', 'tumble', 'rockarch'], ambient: null,
+    look: 'linear-gradient(135deg,#ffb27a,#9c4f2a)',
+  },
+  {
+    id: 'maple', name: 'Ahornwald', continent: '🌎 Nordamerika', available: true, level: 20, tile: 'spooky', desc: 'Bunter Herbst in Kanada mit Elchen, Bären und Blockhütten.',
+    ground: '#86ad5c', ground2: '#7ea454', tuft: '#678c42', outside: '#5a3a22', fence: '#8b5a2b', fenceDash: 'rgba(255,200,120,0.7)',
+    flowers: ['#e8343b', '#ff8a1f', '#ffd23f', '#c0392b'],
+    food: ['#ffe14d', '#ff8a1f', '#e8343b', '#4fc3ff', '#ffffff', '#b57cff'],
+    decor: ['maple', 'moose', 'cabin', 'bear'], ambient: 'leaves',
+    look: 'linear-gradient(135deg,#ffb13b,#c0392b)',
+  },
+  {
+    id: 'andes', name: 'Anden', continent: '🌎 Südamerika', available: true, level: 22, tile: 'grass', desc: 'Hohe Berge, Lamas, alte Ruinen und Kondore am Himmel.',
+    ground: '#a3c97a', ground2: '#99bf70', tuft: '#7da65c', outside: '#6b7d8f', fence: '#8a6a4a', fenceDash: 'rgba(255,255,255,0.6)',
+    flowers: ['#ff4d6d', '#ffd23f', '#b57cff', '#ff9f1c'],
+    food: ['#ff4d6d', '#ffd23f', '#4fc3ff', '#7dffb0', '#b57cff', '#ffffff'],
+    decor: ['llama', 'ruins', 'peak', 'condor'], ambient: 'butterflies', bob: ['condor'],
+    look: 'linear-gradient(135deg,#b8e08a,#6b7d8f)',
+  },
+  {
+    id: 'outback', name: 'Outback', continent: '🌏 Australien', available: true, level: 24, tile: 'sand', desc: 'Rote Erde, Kängurus, Koalas, Eukalyptus und der große Uluru.',
+    ground: '#d9773f', ground2: '#d06f38', tuft: '#b85c2c', outside: '#8c3e1c', fence: '#4a2a14', fenceDash: 'rgba(255,210,150,0.6)',
+    flowers: ['#f2c94c', '#a0522d', '#ffe9b0'],
+    food: ['#ffe14d', '#4fc3ff', '#7dffb0', '#ffffff', '#b57cff', '#ff7ad9'],
+    decor: ['kangaroo', 'uluru', 'eucalyptus', 'koala'], ambient: null,
+    look: 'linear-gradient(135deg,#ffa36b,#8c3e1c)',
+  },
+  {
+    id: 'antarctica', name: 'Antarktis', continent: '🧊 Antarktis', available: true, level: 26, tile: 'snow', desc: 'Eis und Schnee am Südpol – mit Pinguinen, Robben und Iglus.',
+    ground: '#f2f8ff', ground2: '#e8f2fc', tuft: '#cfe2f5', outside: '#2f6fb0', fence: '#5a8fc0', fenceDash: 'rgba(255,255,255,0.9)',
+    flowers: [],
+    food: ['#3a86ff', '#ff5e7a', '#ffcf3f', '#20c9a6', '#b57cff', '#ff9f1c'],
+    decor: ['penguin', 'iceberg', 'seal', 'igloo'], bigFood: 'fish', ambient: 'snow',
+    look: 'linear-gradient(135deg,#ffffff,#2f6fb0)',
   },
 ];
 export const worldById = (id) => WORLDS.find((w) => w.id === id && w.available) || WORLDS[0];

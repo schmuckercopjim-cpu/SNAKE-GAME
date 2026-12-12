@@ -2,7 +2,7 @@
 // Die Spiel-Engine wird erst beim Tippen auf "Spielen" nachgeladen – so startet die App schneller.
 import * as store from './storage.js';
 import * as P from './profiles.js';
-import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, DIFFICULTY, POWERUPS, COOP_TIME, CUSTOM, DEFAULT_CUSTOM, ACC_NAMES, customSkin, skinById, worldById, seasonRange, worldOpen, xpForLevel, VERSION } from './config.js';
+import { GAME, AVATARS, AVATAR_COLORS, SKINS, WORLDS, DIFFICULTY, POWERUPS, COOP_TIME, CUSTOM, DEFAULT_CUSTOM, ACC_NAMES, customSkin, skinById, worldById, seasonRange, worldOpen, xpForLevel, VERSION } from './config.js';
 import * as A from './achievements.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
@@ -413,7 +413,7 @@ function worldCard(w, sel) {
   return `<div class="scard world ${w.id === sel && open ? 'sel' : ''} ${open ? '' : 'locked'}" data-world="${w.id}">
       ${w.when && open ? `<span class="season">Nur jetzt – bis ${esc(fmtDay(seasonRange(w)[1]))}!</span>` : ''}
       <canvas width="360" height="180" data-wprev="${w.id}"></canvas>
-      <b>${open ? '' : '🔒 '}${esc(w.name)}</b><small class="desc">${esc(w.desc)}</small>${tag}</div>`;
+      <b>${open ? '' : '🔒 '}${esc(w.name)}</b>${w.continent ? `<small class="cont">${esc(w.continent)}</small>` : ''}<small class="desc">${esc(w.desc)}</small>${tag}</div>`;
 }
 
 function worldsHtml() {
@@ -421,7 +421,9 @@ function worldsHtml() {
   return `<div class="panel" style="margin-bottom:14px">${xpHtml(current)}
     <p class="note" style="margin:10px 0 0">Jeder Punkt im Spiel ist Erfahrung. Neue Level schalten neue Welten frei.</p></div>
   <h3 class="world-group">🗺️ Abenteuer-Welten</h3>
-  <div class="cards worlds">${WORLDS.filter((w) => !w.when).map((w) => worldCard(w, sel)).join('')}</div>
+  <div class="cards worlds">${WORLDS.filter((w) => !w.when && !w.continent).map((w) => worldCard(w, sel)).join('')}</div>
+  <h3 class="world-group">✈️ Weltreise – ein Kontinent nach dem anderen</h3>
+  <div class="cards worlds">${WORLDS.filter((w) => w.continent).map((w) => worldCard(w, sel)).join('')}</div>
   <h3 class="world-group">🎉 Feiertags-Welten – nur zur passenden Jahreszeit</h3>
   <div class="cards worlds">${WORLDS.filter((w) => w.when).map((w) => worldCard(w, sel)).join('')}</div>
   <p class="note" style="margin-top:16px">Jede Welt hat eigene Deko, eigenes Futter, eigenes Wetter und eigene Musik.</p>`;
@@ -912,10 +914,15 @@ async function startGame(resume = false, setup = null) {
     const hud = $('#s-game .hud');
     hud.classList.toggle('two', multi);
     hud.classList.toggle('left-boost', !multi && current.settings.boostSide === 'left');
-    $('#hs-1').hidden = !multi; $('#btn-boost2').hidden = !multi; $('#h-timer').hidden = !multi;
+    $('#hs-1').hidden = !multi; $('#btn-boost2').hidden = !multi; $('#h-timer').hidden = !multi; $('#h-finale').hidden = true;
     round = {
       finalized: false, multi, setup,
-      members: members.map((p, i) => ({ profile: p, earned: [], prevBest: i === 0 && snap ? Math.min(+snap.prevBest || 0, p.progress.highscore) : p.progress.highscore })),
+      members: members.map((p, i) => ({
+        profile: p, prevBest: i === 0 && snap ? Math.min(+snap.prevBest || 0, p.progress.highscore) : p.progress.highscore,
+        // Startlevel + bisherige Belohnungen überleben das Unterbrechen einer Runde (für die Belohnungsseite)
+        startLevel: i === 0 && snap ? Math.max(1, Math.min(p.progress.level, Math.floor(+snap.startLevel) || p.progress.level)) : p.progress.level,
+        earned: i === 0 && snap ? cleanEarned(snap.earned) : [],
+      })),
     };
     for (const p of members) if (!p.isGuest && !p.progress.worldsPlayed.includes(world.id)) p.progress.worldsPlayed.push(world.id);
     const skins = members.map((p) => skinOf(p.progress.selectedSkin, p));
@@ -923,7 +930,7 @@ async function startGame(resume = false, setup = null) {
     if (mate && (mate.isGuest || skins[1].id === skins[0].id)) skins[1] = skinById(skins[0].id === 'ocean' ? 'berry' : 'ocean');
     game = new gameModule.Game({
       canvas: $('#game'),
-      hud: { root: hud, stats: [statEls(0), statEls(1)], board: $('#h-board'), mini: $('#h-mini'), boosts: [$('#btn-boost'), $('#btn-boost2')], timer: $('#h-timer') },
+      hud: { root: hud, stats: [statEls(0), statEls(1)], board: $('#h-board'), mini: $('#h-mini'), boosts: [$('#btn-boost'), $('#btn-boost2')], timer: $('#h-timer'), finale: $('#h-finale') },
       players: members.map((p, i) => ({ profile: p, skin: skins[i] })),
       world,
       settings: current.settings,
@@ -937,7 +944,8 @@ async function startGame(resume = false, setup = null) {
       },
       onProgress: () => saveLive(),
       onTick: () => liveCheck(),
-      onEnd: (res) => { finishRound(); showGameOver(res); },
+      onFinale: () => saveLive(),
+      onEnd: (res) => { finishRound(); if (res.completed) showReward(res); else showGameOver(res); },
     });
     game.start(snap);
     saveLive();
@@ -987,7 +995,12 @@ function bumpRecords(p, st) {
 
 function liveSnapshot() {
   const snap = game.snapshot();
-  if (snap) snap.prevBest = round.members[0].prevBest;
+  if (snap) {
+    const m = round.members[0];
+    snap.prevBest = m.prevBest;
+    snap.startLevel = m.startLevel;
+    snap.earned = m.earned.slice(-30).map((g) => ({ kind: g.kind, icon: g.icon, name: g.name, text: g.text, gems: g.gems, skin: g.skin ? g.skin.id : null }));
+  }
   return snap;
 }
 
@@ -1006,11 +1019,20 @@ function saveLive() {
 function finishRound() {
   if (!round || round.finalized || !game) return;
   round.finalized = true;
+  round.completed = game.completed;
+  round.world = game.world;
   round.members.forEach((m, i) => {
     const st = game.pstats[i];
     m.bonus = Math.floor(st.score / 50);
+    m.finishGems = 0;
     if (m.profile.isGuest) return;
     m.newBest = st.score > m.prevBest && st.score > 0;
+    if (round.completed) {
+      // Ziel erreicht (Maximallänge): Zähler + Extra-Edelsteine für jeden im Team
+      m.profile.progress.roundsCompleted++;
+      m.profile.progress.gems += GAME.finishGems;
+      m.finishGems = GAME.finishGems;
+    }
     const r = creditRound(m.profile, st, round.multi);
     m.earned.push(...r.earned);
     if (round.multi) P.save(m.profile); else P.saveWithRound(m.profile, null);
@@ -1057,12 +1079,97 @@ function showGameOver(res) {
   $('#go-menu', m).onclick = leaveGame;
 }
 
+// ---------- Belohnungsseite: Runde geschafft (Maximallänge erreicht) ----------
+// Das Spiel ist schon gespeichert und beendet – wir sind zurück im Menü, darüber liegt die Belohnung.
+// Belohnungsliste aus einem gespeicherten Rundenstand prüfen (nur einfache Werte)
+function cleanEarned(list) {
+  if (!Array.isArray(list)) return [];
+  const str = (v) => String(v ?? '').slice(0, 80);
+  return list.slice(0, 30).filter((g) => g && typeof g === 'object').map((g) => ({
+    kind: str(g.kind), icon: str(g.icon).slice(0, 8), name: str(g.name), text: str(g.text),
+    gems: Math.max(0, Math.min(500, Math.floor(+g.gems) || 0)), skin: SKINS.find((k) => k.id === g.skin) || null,
+  }));
+}
+// Was ist in dieser Runde neu dazugekommen? Level-Freischaltungen über den Levelbereich, Belohnungs-Schlangen aus den Erfolgen.
+function rewardUnlocks(mb) {
+  const from = mb.startLevel || mb.profile.progress.level, to = mb.profile.progress.level;
+  const inRange = (l) => l > from && l <= to;
+  const worlds = WORLDS.filter((w) => !w.when && inRange(w.level || 1));
+  const skins = SKINS.filter((k) => k.level && inRange(k.level));
+  for (const g of mb.earned) if (g.skin && !skins.includes(g.skin)) skins.push(g.skin);
+  return { worlds, skins, workshop: inRange(CUSTOM.level) };
+}
+function unlocksHtml(u) {
+  if (!u.worlds.length && !u.skins.length && !u.workshop) return '';
+  return `<h4 class="rw-h">🎉 Neu freigeschaltet</h4><div class="unlocks">
+    ${u.worlds.map((w) => `<div class="unl"><canvas width="360" height="180" data-wprev="${w.id}"></canvas><b>🌍 ${esc(w.name)}</b><small>${esc(w.continent || 'Neue Welt')}</small></div>`).join('')}
+    ${u.skins.map((sk) => `<div class="unl"><canvas width="300" height="150" data-skin="${sk.id}"></canvas><b>🐍 ${esc(sk.name)}</b><small>Neue Schlange</small></div>`).join('')}
+    ${u.workshop ? '<div class="unl"><span class="unl-ic">🛠️</span><b>Schlangen-Werkstatt</b><small>Baue deine eigene Schlange!</small></div>' : ''}
+  </div>`;
+}
+function nextWorldHtml(p) {
+  const next = WORLDS.filter((w) => !w.when && (w.level || 1) > p.progress.level).sort((a, b) => a.level - b.level)[0];
+  return next ? `<p class="note">Nächste Welt: <b>${esc(next.name)}</b> ${next.continent ? `(${esc(next.continent)})` : ''} ab Level ${next.level}</p>`
+    : '<p class="note">🌍 Du hast alle Welten freigeschaltet – Weltmeister!</p>';
+}
+function gemRows(st, mb) {
+  const extra = mb.earned.reduce((a, g) => a + (g.gems || 0), 0);
+  const rows = [['💎 Eingesammelt', st.gems], ['⭐ Rundenbonus (je 50 Punkte)', mb.bonus], ['🏆 Ziel-Bonus', mb.finishGems], ['🎖️ Erfolge, Ziele & Level', extra]];
+  const sum = rows.reduce((a, r) => a + r[1], 0);
+  return `<div class="gemrows">${rows.filter((r) => r[1] > 0).map(([t, n]) => `<div><span>${t}</span><b>+${n} 💎</b></div>`).join('')}
+    <div class="sum"><span>Zusammen</span><b>+${sum} 💎</b></div></div>`;
+}
+
+function showReward(res) {
+  // Spiel beenden, alles ist gespeichert → zurück ins Menü, Belohnung obendrauf
+  game?.destroy(); game = null;
+  renderMenu();
+  show('menu');
+  if (round.multi) return showTeamResult(res);
+  const st = res.players[0], me = round.members[0], p = me.profile;
+  const u = rewardUnlocks(me);
+  const lvlUp = p.progress.level > me.startLevel;
+  const m = openModal(`
+    <div class="dialog wide reward">
+      <div class="trophy">🏆</div>
+      <h3>Level geschafft!</h3>
+      <p>Du bist die <b>größte Schlange</b> in der Welt <b>${esc(round.world.name)}</b> geworden. Alles ist gespeichert ✔</p>
+      <div class="big-score">${st.score}</div><small>Punkte (inkl. +${GAME.finishBonus} Riesen-Bonus)</small><br>
+      ${me.newBest ? '<span class="newbest">⭐ Neuer Rekord! ⭐</span>' : ''}
+      <div class="res-grid">
+        <div><b>${st.maxLength}</b><small>Länge</small></div>
+        <div><b>${st.kills}</b><small>Schlangen gefuttert</small></div>
+        <div><b>${Math.round(st.seconds / 60)}</b><small>Minuten</small></div>
+      </div>
+      <h4 class="rw-h">💎 Deine Edelsteine</h4>${gemRows(st, me)}
+      <h4 class="rw-h">${lvlUp ? `⬆️ Aufgestiegen auf Level ${p.progress.level}!` : '⭐ Dein Level'}</h4>${xpHtml(p)}
+      ${unlocksHtml(u)}
+      ${nextWorldHtml(p)}
+      ${earnedHtml(me.earned)}
+      <div class="row wrap">
+        <button class="btn" id="rw-worlds">🌍 Welt wählen</button>
+        <button class="btn" id="rw-snakes">🐍 Schlangen</button>
+        <button class="btn" id="rw-menu">Menü</button>
+        <button class="btn green" id="rw-new">▶ Neue Runde</button>
+      </div>
+    </div>`);
+  audio.play('win');
+  $$('canvas[data-wprev]', m).forEach((c) => drawWorldPreview(c, worldById(c.dataset.wprev)));
+  drawPreviews();
+  $('#rw-worlds', m).onclick = () => { closeModal(); openPage('worlds'); };
+  $('#rw-snakes', m).onclick = () => { closeModal(); openPage('mysnakes'); };
+  $('#rw-menu', m).onclick = () => { closeModal(); renderMenu(); };
+  $('#rw-new', m).onclick = () => { closeModal(); openSetup(); };
+}
+
 function showTeamResult(res) {
   const team = res.players.reduce((a, p) => a + p.score, 0);
+  const done = !!res.completed;
   const m = openModal(`
-    <div class="dialog wide">
-      <h3>🤝 Tolles Team!</h3>
-      <p>Zusammen habt ihr <b>${team}</b> Punkte geschafft.</p>
+    <div class="dialog wide ${done ? 'reward' : ''}">
+      ${done ? '<div class="trophy">🏆</div>' : ''}
+      <h3>${done ? 'Level geschafft – zusammen!' : '🤝 Tolles Team!'}</h3>
+      <p>${done ? `Ihr habt die volle Länge geschafft! Jeder bekommt <b>+${GAME.finishGems} 💎</b> Ziel-Bonus. ` : ''}Zusammen habt ihr <b>${team}</b> Punkte geschafft.</p>
       <div class="team">${round.members.map((mb, i) => {
         const st = res.players[i];
         return `<div class="tcol">${avatarHtml(mb.profile)}<b class="tn">${esc(mb.profile.name)}</b>
@@ -1071,13 +1178,15 @@ function showTeamResult(res) {
           <div class="res-grid">
             <div><b>${st.maxLength}</b><small>Länge</small></div>
             <div><b>${st.kills}</b><small>gefuttert</small></div>
-            <div><b>+${mb.profile.isGuest ? 0 : st.gems + mb.bonus}</b><small>💎</small></div>
+            <div><b>+${mb.profile.isGuest ? 0 : st.gems + mb.bonus + mb.finishGems}</b><small>💎</small></div>
           </div>
-          ${mb.profile.isGuest ? '<small>Gäste sammeln nichts fürs Profil.</small>' : earnedHtml(mb.earned)}</div>`;
+          ${mb.profile.isGuest ? '<small>Gäste sammeln nichts fürs Profil.</small>' : unlocksHtml(rewardUnlocks(mb)) + earnedHtml(mb.earned)}</div>`;
       }).join('')}</div>
       <div class="row"><button class="btn" id="go-menu">Menü</button><button class="btn green" id="go-again">▶ Nochmal</button></div>
     </div>`);
   audio.play('win');
+  $$('canvas[data-wprev]', m).forEach((c) => drawWorldPreview(c, worldById(c.dataset.wprev)));
+  drawPreviews();
   $('#go-again', m).onclick = again;
   $('#go-menu', m).onclick = leaveGame;
 }

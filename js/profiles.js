@@ -62,6 +62,7 @@ export function normalize(p) {
       level: Math.max(Math.floor(num(pr.level)) || 1, levelFor(xp)),
       powerups: Math.floor(num(pr.powerups)),
       coopRounds: Math.floor(num(pr.coopRounds)),
+      roundsCompleted: Math.floor(num(pr.roundsCompleted)),
       dailyDays: Math.floor(num(pr.dailyDays)),
       worldsPlayed: [...new Set(Array.isArray(pr.worldsPlayed) ? pr.worldsPlayed : [])].filter((id) => worldIds.includes(id)),
       daily: cleanDaily(pr.daily),

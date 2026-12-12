@@ -24,6 +24,9 @@ export const ACHIEVEMENTS = [
   { id: 'coop1',    icon: '🤝', name: 'Teamwork',           text: 'Spiele eine Runde zu zweit',        goal: 1,    gems: 10, val: (v) => v.coopRounds },
   { id: 'shop1',    icon: '🛒', name: 'Neuer Look',         text: 'Schalte eine neue Schlange frei',   goal: 2,    gems: 10, val: (v) => v.unlockedSkins.length },
   { id: 'daily5',   icon: '🦄', name: 'Fleißig jeden Tag',  text: 'Schaffe an 5 Tagen alle Tagesziele', goal: 5,  gems: 30, val: (v) => v.dailyDays },
+  { id: 'finish1',  icon: '🏆', name: 'Riesen-Sieg',        text: 'Erreiche die volle Länge und schaffe eine Runde', goal: 1, gems: 40, val: (v) => v.roundsCompleted },
+  { id: 'finish10', icon: '🥇', name: 'Riesen-Meister',     text: 'Schaffe 10 Runden mit voller Länge', goal: 10, gems: 80, val: (v) => v.roundsCompleted },
+  { id: 'travel10', icon: '✈️', name: 'Weltenbummler',      text: 'Spiele in 10 verschiedenen Welten', goal: 10,  gems: 60, val: (v) => v.worldsPlayed.length },
 ];
 // Erfolge, die zusätzlich eine besondere Schlange freischalten
 for (const s of SKINS) if (s.reward) { const a = ACHIEVEMENTS.find((x) => x.id === s.reward); if (a) a.skin = s.id; }
@@ -100,6 +103,7 @@ function virtual(pr, st) {
     totalGems: pr.totalGems + (st.gems || 0),
     xp: pr.xp + (st.score || 0),
     powerups: pr.powerups + (st.powerups || 0),
+    roundsCompleted: pr.roundsCompleted + (st.finished ? 1 : 0),
   };
 }
 
@@ -132,11 +136,14 @@ export function check(p, st = null) {
   while (pr.level < lvl) {
     pr.level++;
     pr.gems += LEVEL_GEMS;
-    const news = [...WORLDS.filter((w) => !w.when && w.level === pr.level).map((w) => `Neue Welt: ${w.name}`)];
-    if (pr.level === CUSTOM.level) news.push('Schlangen-Werkstatt: Baue deine eigene Schlange!');
+    const worlds = WORLDS.filter((w) => !w.when && w.level === pr.level);
+    const news = worlds.map((w) => `Neue Welt: ${w.name}`);
+    const workshop = pr.level === CUSTOM.level;
+    if (workshop) news.push('Schlangen-Werkstatt: Baue deine eigene Schlange!');
     let skin = null;
     for (const sk of SKINS) if (sk.level === pr.level && !pr.unlockedSkins.includes(sk.id)) { pr.unlockedSkins.push(sk.id); skin = sk; }
-    out.push({ kind: 'level', icon: '⬆️', name: `Level ${pr.level}!`, text: news.join(' · ') || 'Weiter so!', gems: LEVEL_GEMS, skin });
+    out.push({ kind: 'level', icon: '⬆️', name: `Level ${pr.level}!`, text: news.join(' · ') || 'Weiter so!', gems: LEVEL_GEMS, skin,
+      level: pr.level, worlds: worlds.map((w) => w.id), workshop });
   }
   for (const a of ACHIEVEMENTS) {
     if (pr.achievements[a.id] || a.val(v) < a.goal) continue;

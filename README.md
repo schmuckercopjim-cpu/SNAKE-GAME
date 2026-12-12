@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.8.0)**
+**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.9.0)**
 
 ▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
 
@@ -84,6 +84,46 @@ Erfolge ploppen schon mitten im Spiel auf.
 +25 💎 extra. Fortschritt zählt über alle Runden des Tages. Alle Belohnungen sind fest – kein Glücksspiel.
 
 ---
+
+## 🏆 Runde geschafft & ✈️ Weltreise (Version 0.9)
+
+**Ziel einer Runde:** Wer die **volle Länge (600)** erreicht, hat die Runde geschafft:
+
+* Sofort gibt es **+500 Riesen-Bonus-Punkte**, und oben erscheint ein Banner: **„🏆 Ziel erreicht! Runde endet in 1:00“**.
+* Man spielt noch **eine Minute** weiter. In den letzten 10 Sekunden wird das Banner rot und pulsiert.
+* Danach wird **automatisch gespeichert**, und man landet im **Menü** mit der **Belohnungsseite**. Sie zeigt:
+  * Punkte, Länge und gefutterte Schlangen
+  * alle Edelsteine einzeln: eingesammelt, Rundenbonus, **+25 💎 Ziel-Bonus**, Erfolge, Ziele und Level
+  * das neue Level mit Fortschrittsbalken
+  * **neu freigeschaltete Welten und Schlangen** (mit Vorschaubild) und die Schlangen-Werkstatt
+  * welche Welt als nächste kommt
+  * Knöpfe: 🌍 Welt wählen · 🐍 Schlangen · Menü · ▶ Neue Runde
+* Pausiert man während der Schlussminute, ist auch der Countdown gespeichert. Er läuft beim Fortsetzen weiter.
+* Zu zweit wird die Restzeit auf höchstens 1 Minute gekürzt, sobald einer die volle Länge hat. Beide bekommen den Ziel-Bonus.
+* Neue Erfolge: 🏆 **Riesen-Sieg** (schaltet die Schlange **„Champion“** mit Krone frei), 🥇 **Riesen-Meister** (10 geschaffte Runden), ✈️ **Weltenbummler** (10 Welten gespielt).
+
+**Weltreise – 10 neue Welten, eine pro zwei Level:**
+
+| Level | Welt | Kontinent | Besonderes |
+|---|---|---|---|
+| 8 | Alpen | 🇪🇺 Europa | Tannen, Kühe mit Glocke, Edelweiß, Käse als großes Futter |
+| 10 | Savanne | 🌍 Afrika | Giraffen, Elefanten, Schirmakazien |
+| 12 | Wüste Sahara | 🌍 Afrika | Pyramiden, Kamele, Oase, Datteln |
+| 14 | Kirschblüten-Garten | 🌏 Asien | Pagoden, Tore, Laternen, fallende Blüten |
+| 16 | Bambuswald | 🌏 Asien | Pandas, Lotus, Glühwürmchen |
+| 18 | Grand Canyon | 🌎 Nordamerika | Kakteen, Felsbögen, Steppenläufer |
+| 20 | Ahornwald | 🌎 Nordamerika | Elche, Bären, Blockhütten, fallendes Herbstlaub |
+| 22 | Anden | 🌎 Südamerika | Lamas, Ruinen, schwebende Kondore |
+| 24 | Outback | 🌏 Australien | Kängurus, Koalas, Uluru |
+| 26 | Antarktis | 🧊 Antarktis | Pinguine, Robben, Iglus, Schneefall |
+
+Jede Welt hat eigene Musik. Dazu gibt es neue Level-Schlangen: **Zebra** (Level 9), **Tiger** (Level 15) und **Pinguin** (Level 25).
+
+### Testliste Version 0.9
+1. Eine Runde spielen, bis die Länge 600 erreicht ist: Banner „Ziel erreicht“ mit Countdown, +500 Punkte.
+2. Während des Countdowns pausieren, zum Menü, App schließen, wieder öffnen, weiterspielen: Der Countdown läuft weiter.
+3. Countdown abwarten: Man landet automatisch im Menü mit der Belohnungsseite. „▶ Spielen“ startet eine neue Runde, nicht die alte.
+4. Unter „Welten“ gibt es die Gruppe „✈️ Weltreise“ mit 10 gesperrten Welten (Level 8–26).
 
 ## 🎨 Schlangen-Werkstatt (ab Level 10)
 

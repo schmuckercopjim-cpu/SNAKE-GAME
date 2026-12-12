@@ -10,7 +10,7 @@ import * as FX from './skinfx.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const newStats = () => ({ score: 0, gems: 0, food: 0, kills: 0, maxLength: 0, seconds: 0, powerups: 0 });
+const newStats = () => ({ score: 0, gems: 0, food: 0, kills: 0, maxLength: 0, seconds: 0, powerups: 0, finished: 0 });
 const POWER_KEYS = Object.keys(POWERUPS);
 const MAX_POWERUPS = 5;
 const RESPAWN_TIME = 3;
@@ -48,6 +48,8 @@ export class Game {
     this.running = false;
     this.over = false;
     this.endTimer = 0;
+    this.finale = 0;        // Restsekunden nach Erreichen der Maximallänge (1 Spieler)
+    this.completed = false; // Ziel erreicht: Maximallänge geschafft
     this.cams = this.pdefs.map(() => ({ x: 0, y: 0, zoom: 1 }));
     this.pstats = this.pdefs.map(newStats);
     this.saveTimer = 0;
@@ -125,6 +127,7 @@ export class Game {
     });
     return {
       v: 1, savedAt: Date.now(), world: this.world.id, difficulty: this.o.difficulty, time: +this.time.toFixed(1),
+      fin: this.completed ? +Math.max(1, this.finale).toFixed(1) : 0,
       stats: { ...this.stats },
       player: snake(this.player),
       enemies: this.snakes.filter((s) => s.alive && !s.isPlayer).map(snake),
@@ -169,6 +172,7 @@ export class Game {
     const st = s.stats || {};
     for (const k of Object.keys(this.stats)) this.stats[k] = +st[k] || 0;
     this.time = +s.time || 0;
+    if (+s.fin > 0) { this.completed = true; this.finale = Math.min(GAME.finaleTime, +s.fin); }
   }
 
   spawnFood(x, y, opts = {}) {
@@ -311,6 +315,7 @@ export class Game {
     this.eat(dt);
     this.collectPowerups();
     this.collide();
+    this.checkFinale(dt);
 
     // Futter auffüllen, liegengebliebenes Futter verschwindet langsam
     for (let i = this.food.length - 1; i >= 0; i--) {
@@ -401,7 +406,41 @@ export class Game {
   }
 
   result() {
-    return { multi: this.multi, players: this.pstats.map((st, i) => ({ ...st, name: this.pdefs[i].profile.name })), killerName: this.killerName };
+    return {
+      multi: this.multi, completed: this.completed, finisher: this.finisher ?? null,
+      players: this.pstats.map((st, i) => ({ ...st, name: this.pdefs[i].profile.name })), killerName: this.killerName,
+    };
+  }
+
+  // ---------- Ziel: Maximallänge erreicht → noch eine Minute spielen, dann ist die Runde geschafft ----------
+  checkFinale(dt) {
+    if (this.over) return;
+    if (!this.completed) {
+      const pi = this.players.findIndex((p) => p.alive && p.mass >= GAME.maxMass);
+      if (pi < 0) return;
+      this.completed = true;
+      this.finisher = pi;
+      const st = this.pstats[pi], p = this.players[pi];
+      st.score += GAME.finishBonus;
+      st.finished = 1;
+      this.addText(p.head.x, p.head.y - 70, `🏆 +${GAME.finishBonus} Riesen-Bonus!`, '#ffe14d', 3);
+      this.burst(p.head.x, p.head.y, '#ffe14d', 30);
+      this.audio.play('win');
+      if (this.multi) this.timeLeft = Math.min(this.timeLeft, GAME.finaleTime);
+      else this.finale = GAME.finaleTime;
+      this.o.onFinale?.(pi);
+      this.updateHud();
+      return;
+    }
+    if (this.multi || this.finale <= 0) return;
+    this.finale -= dt;
+    if (this.finale <= 0) {
+      this.finale = 0;
+      this.over = true; this.endTimer = 1.6;
+      if (this.player.alive) this.addText(this.player.head.x, this.player.head.y - 60, 'Geschafft! 🏆', '#ffe14d', 2);
+      this.audio.play('win');
+      this.o.music?.stop();
+    }
   }
 
   nearAnyCam(x, y, m) {
@@ -649,9 +688,18 @@ export class Game {
     });
     if (this.multi) {
       const t = Math.ceil(this.timeLeft), m = Math.floor(t / 60), s = String(t % 60).padStart(2, '0');
-      h.timer.textContent = `⏱ ${m}:${s}`;
+      h.timer.textContent = `${this.completed ? '🏆' : '⏱'} ${m}:${s}`;
       h.timer.classList.toggle('hurry', t <= 15);
       return;
+    }
+    if (h.finale) {
+      const on = this.completed && (this.finale > 0 || this.over);
+      if (h.finale.hidden === on) h.finale.hidden = !on;
+      if (on) {
+        const t = Math.ceil(this.finale), txt = `🏆 Ziel erreicht! Runde endet in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+        if (h.finale.textContent !== txt) h.finale.textContent = txt;
+        h.finale.classList.toggle('hurry', t <= 10);
+      }
     }
     const p = this.player;
     const alive = this.snakes.filter((s) => s.alive).sort((a, b) => b.length - a.length);
@@ -848,7 +896,7 @@ export class Game {
   drawAmbient(ctx, W, H, sc, view, cam) {
     const type = this.world.ambient;
     if (!type) return;
-    const want = { snow: 70, fireflies: 22, petals: 18, butterflies: 6 }[type] * (this.quality === 'high' ? 1 : 0.5) * (this.multi ? 0.6 : 1) | 0;
+    const want = { snow: 70, fireflies: 22, petals: 18, leaves: 14, butterflies: 6 }[type] * (this.quality === 'high' ? 1 : 0.5) * (this.multi ? 0.6 : 1) | 0;
     const a = view.amb || (view.amb = []);
     while (a.length < want) a.push({ x: Math.random() * W, y: Math.random() * H, s: 0.5 + Math.random(), ph: Math.random() * 6.28 });
     if (a.length > want) a.length = want;
@@ -859,7 +907,7 @@ export class Game {
       q.x -= dx * 0.6 * q.s; q.y -= dy * 0.6 * q.s;
       if (type === 'snow') { q.y += 40 * q.s * dt; q.x += Math.sin(t + q.ph) * 15 * dt; }
       else if (type === 'fireflies') { q.x += Math.cos(t * 0.7 + q.ph) * 20 * dt; q.y += Math.sin(t * 0.9 + q.ph) * 20 * dt; }
-      else if (type === 'petals') { q.y += 25 * q.s * dt; q.x += 30 * dt; }
+      else if (type === 'petals' || type === 'leaves') { q.y += 25 * q.s * dt; q.x += 30 * dt; }
       else { q.x += Math.cos(t * 0.5 + q.ph) * 40 * dt; q.y += Math.sin(t * 0.8 + q.ph) * 30 * dt; }
       q.x = ((q.x % (W + 40)) + W + 40) % (W + 40); q.y = ((q.y % (H + 40)) + H + 40) % (H + 40);
       const x = q.x - 20, y = q.y - 20;
@@ -872,6 +920,9 @@ export class Game {
       } else if (type === 'petals') {
         ctx.fillStyle = q.ph > 3 ? 'rgba(255,170,210,0.85)' : 'rgba(255,255,255,0.85)';
         ctx.beginPath(); ctx.ellipse(x, y, 5 * q.s + 2, 2.5 * q.s + 1, t * 2 + q.ph, 0, 6.29); ctx.fill();
+      } else if (type === 'leaves') {
+        ctx.fillStyle = ['#e8343b', '#ff8a1f', '#ffd23f'][(q.ph * 10 | 0) % 3];
+        ctx.beginPath(); ctx.ellipse(x, y, 7 * q.s + 3, 3.5 * q.s + 1.5, t * 1.5 + q.ph, 0, 6.29); ctx.fill();
       } else {
         const flap = Math.abs(Math.sin(t * 10 + q.ph)) * 6 + 2;
         ctx.fillStyle = ['#ff8fb6', '#ffe066', '#9fd8ff'][(q.ph * 10 | 0) % 3];
