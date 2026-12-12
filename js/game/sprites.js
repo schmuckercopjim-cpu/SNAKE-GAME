@@ -331,3 +331,20 @@ export function groundTile(world, quality) {
   cache.set(key, c);
   return c;
 }
+
+// Power-up-Blase mit Symbol
+export function powerBubble(p) {
+  const key = 'pw' + p.icon;
+  if (cache.has(key)) return cache.get(key);
+  const S = 96, c = canvas(S, S), x = c.getContext('2d');
+  const g = x.createRadialGradient(40, 36, 6, 48, 48, 46);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.7, p.color + 'cc'); g.addColorStop(1, p.color);
+  x.fillStyle = g; x.beginPath(); x.arc(48, 48, 44, 0, 7); x.fill();
+  x.strokeStyle = '#ffffff'; x.lineWidth = 5; x.stroke();
+  x.font = '44px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(p.icon, 48, 52);
+  x.fillStyle = 'rgba(255,255,255,0.7)'; x.beginPath(); x.ellipse(34, 26, 12, 7, -0.6, 0, 7); x.fill();
+  cache.set(key, c);
+  return c;
+}

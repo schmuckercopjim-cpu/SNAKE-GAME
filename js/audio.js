@@ -40,6 +40,7 @@ export class Audio {
       case 'gem': [880, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.12, 0, i * 0.06)); break;
       case 'gulp': this.tone(300, 0.25, 'square', 0.08, -180); this.tone(660, 0.18, 'triangle', 0.1, 300, 0.12); break;
       case 'lose': [440, 370, 300, 220].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.12, -30, i * 0.13)); break;
+      case 'power': [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.1, 'square', 0.06, 40, i * 0.05)); break;
       case 'click': this.tone(700, 0.05, 'sine', 0.08, 120); break;
       case 'win': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.12, 0, i * 0.09)); break;
     }

@@ -83,17 +83,26 @@
   <section class="screen" id="s-game">
     <canvas id="game"></canvas>
     <div class="hud">
-      <div class="hud-stats">
-        <div><small>Punkte</small><b id="h-score">0</b></div>
-        <div><small>Länge</small><b id="h-length">0</b></div>
-        <div><small>💎</small><b id="h-gems">0</b></div>
+      <div class="hud-stats" id="hs-0">
+        <div><small>Punkte</small><b data-s="score">0</b></div>
+        <div><small>Länge</small><b data-s="length">0</b></div>
+        <div><small>💎</small><b data-s="gems">0</b></div>
+        <p class="pow" data-s="pow"></p>
+      </div>
+      <div class="hud-stats p2" id="hs-1" hidden>
+        <div><small>Punkte</small><b data-s="score">0</b></div>
+        <div><small>Länge</small><b data-s="length">0</b></div>
+        <div><small>💎</small><b data-s="gems">0</b></div>
+        <p class="pow" data-s="pow"></p>
       </div>
       <div class="hud-right">
         <button class="pause" id="btn-pause" aria-label="Pause">❚❚</button>
+        <div class="timer" id="h-timer" hidden></div>
         <ol class="board" id="h-board"></ol>
       </div>
       <canvas class="mini" id="h-mini" width="240" height="240"></canvas>
       <button class="boost" id="btn-boost" aria-label="Sprinten"><span>⚡</span></button>
+      <button class="boost b2" id="btn-boost2" aria-label="Sprinten Spieler 2" hidden><span>⚡</span></button>
     </div>
   </section>
 </main>

@@ -142,6 +142,19 @@ export function drawAccessory(ctx, h, r, skin, t) {
       path([[-4, 0], [0, -16], [4, 0]], '#e6fcff', '#5bb8e6', 1);
       path([[5, -3], [10, -9], [8, 0]], '#bdf3ff', '#5bb8e6', 1);
       break;
+    case 'horns':
+      path([[-8, 0], [-12, -12], [-4, -3]], '#fff4d6', '#b08a4a', 1.2);
+      path([[8, 0], [12, -12], [4, -3]], '#fff4d6', '#b08a4a', 1.2);
+      path([[-3, -1], [0, -7], [3, -1]], '#ff6a2b');
+      break;
+    case 'unicorn': {
+      path([[-4, 0], [0, -20], [4, 0]], '#ffe680', '#e0a800', 1.2);
+      ctx.strokeStyle = '#e0a800'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-3, -4); ctx.lineTo(3, -7); ctx.moveTo(-2, -10); ctx.lineTo(2, -13); ctx.stroke();
+      const hue = ['#ff8fc7', '#b98cff', '#7fd1ff'];
+      hue.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(-8 + i * 2, -2 - i * 2, 4, 2.5, -0.6, 0, 6.29); ctx.fill(); });
+      break;
+    }
     case 'leaf':
       ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -6); ctx.stroke();
       ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.ellipse(5, -9, 6, 3.2, -0.5, 0, 6.29); ctx.fill();

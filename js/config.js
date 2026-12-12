@@ -1,6 +1,6 @@
 // Zentrale Spiel-Konfiguration. Neue Schlangen, Welten und Avatare werden hier ergänzt.
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 export const GAME = {
   arena: 3600,          // Kantenlänge des quadratischen Spielfelds (Weltpixel)
@@ -18,12 +18,28 @@ export const GAME = {
   autosaveEvery: 10,    // Sekunden
 };
 
-// Schwierigkeitsgrade wirken nur auf die KI.
+// Schwierigkeitsgrade wirken auf die KI-Gegner.
+// enemies = Anzahl · react = Reaktionszeit (s) · aggression = wie oft sie jagen · huntPlayer = ob sie Spieler jagen
+// sizeMin/Max = Größe im Verhältnis zum Spieler · speed = Tempo · shield = Startschutz für Spieler (s)
 export const DIFFICULTY = {
-  leicht: { react: 0.28, aggression: 0.25, sizeMin: 0.4, sizeMax: 1.2, speed: 0.9 },
-  normal: { react: 0.18, aggression: 0.55, sizeMin: 0.5, sizeMax: 1.6, speed: 1.0 },
-  schwer: { react: 0.1,  aggression: 0.85, sizeMin: 0.6, sizeMax: 2.0, speed: 1.05 },
+  sehrleicht: { name: 'Sehr leicht', icon: '🐣', enemies: 5, react: 0.45, aggression: 0.1, huntPlayer: 0, sizeMin: 0.3, sizeMax: 0.9, speed: 0.8, shield: 5 },
+  leicht:     { name: 'Leicht', icon: '🙂', enemies: 6, react: 0.32, aggression: 0.3, huntPlayer: 0.2, sizeMin: 0.4, sizeMax: 1.1, speed: 0.88, shield: 4 },
+  normal:     { name: 'Normal', icon: '😎', enemies: 7, react: 0.22, aggression: 0.45, huntPlayer: 0.55, sizeMin: 0.5, sizeMax: 1.4, speed: 0.95, shield: 3 },
+  schwer:     { name: 'Schwer', icon: '🔥', enemies: 9, react: 0.13, aggression: 0.8, huntPlayer: 1, sizeMin: 0.6, sizeMax: 1.8, speed: 1.03, shield: 3 },
 };
+export const diffById = (id) => DIFFICULTY[id] || DIFFICULTY.leicht;
+
+// Power-ups im Spielfeld (nur Spieler können sie einsammeln)
+export const POWERUPS = {
+  magnet:  { name: 'Magnet', icon: '🧲', color: '#ff5d73', dur: 12, text: 'Zieht Futter von weit her an' },
+  turbo:   { name: 'Turbo', icon: '⚡', color: '#ffc21f', dur: 10, text: 'Unendlich sprinten' },
+  double:  { name: 'Doppelt', icon: '✨', color: '#9b6bff', dur: 15, text: 'Doppelte Punkte' },
+  shield:  { name: 'Schild', icon: '🛡️', color: '#3fa9ff', dur: 8, text: 'Unverwundbar' },
+  gemrain: { name: 'Edelstein-Regen', icon: '💎', color: '#20c9a6', dur: 0, text: 'Lässt Edelsteine regnen' },
+};
+
+// Zwei-Spieler-Runde: Dauer in Sekunden
+export const COOP_TIME = 180;
 
 // stripe = Segmente pro Farbe · fx = Animation · acc = Accessoire auf dem Kopf · trail = Farben der Spur
 // fx: shift (Farben wandern), sparkle (Glitzern), stars (Sterne), shine (Glanzstreifen), trail (Partikelspur)
@@ -50,6 +66,11 @@ export const SKINS = [
     desc: 'Die Farben wandern über den ganzen Körper.' },
   { id: 'gold',      name: 'Gold',         colors: ['#ffd84a', '#f2b200', '#fff0a0'], stripe: 2, price: 600, acc: 'crown', fx: ['shine', 'sparkle'],
     desc: 'Die königliche Schlange mit Krone.' },
+  // Belohnungs-Schlangen: nicht kaufbar, nur über Erfolge (reward = Erfolg-ID)
+  { id: 'dragon',    name: 'Drache',       colors: ['#2fae4a', '#1f7a33', '#ffd23f'], stripe: 2, price: 0, reward: 'kills25', acc: 'horns', fx: ['trail'], trail: ['#ff6a2b', '#ffd23f'],
+    desc: 'Nur für echte Schlangen-Schrecks: 25 Schlangen gefuttert.' },
+  { id: 'unicorn',   name: 'Einhorn',      colors: ['#ffffff', '#ffd1ec', '#d6c4ff', '#c4f1ff'], stripe: 2, price: 0, reward: 'daily5', acc: 'unicorn', fx: ['shift', 'sparkle'],
+    desc: 'Belohnung für 5 geschaffte Tages-Herausforderungen.' },
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
@@ -106,6 +127,6 @@ export const DEFAULT_SETTINGS = {
   quality: 'auto',      // auto | hoch | sparsam
   control: 'joystick',  // joystick | finger
   boostSide: 'right',   // right | left
-  difficulty: 'normal',
+  difficulty: 'leicht',
   showNames: true,
 };

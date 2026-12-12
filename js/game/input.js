@@ -1,12 +1,22 @@
 // Touch-, Maus- und Tastatursteuerung.
 // Joystick: Finger irgendwo aufsetzen und in die gewünschte Richtung ziehen.
 // Finger-Modus: Die Schlange schwimmt dorthin, wo der Finger ist.
+// Zwei Spieler: Jeder Spieler bekommt eine Bildschirmhälfte (region) und eigene Tasten (keys).
+
+const KEYSETS = {
+  all:  { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], boost: ['Space'] },
+  wasd: { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], boost: ['Space', 'ShiftLeft'] },
+  arrows: { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], boost: ['Enter', 'ShiftRight'] },
+};
 
 export class Input {
-  constructor(el, boostBtn, settings) {
+  // region(x, y) → true, wenn ein Finger an dieser Stelle zu diesem Spieler gehört
+  constructor(el, boostBtn, settings, { region = null, keys = 'all', mouse = true } = {}) {
     this.el = el;
     this.boostBtn = boostBtn;
     this.mode = settings.control;
+    this.region = region;
+    this.keyset = KEYSETS[keys];
     this.angle = null;          // gewünschte Richtung (null = keine Eingabe)
     this.boost = false;
     this.joy = null;            // {id, ox, oy, x, y}
@@ -19,14 +29,15 @@ export class Input {
     const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); this.handlers.push([t, ev, fn, opt]); };
 
     on(el, 'pointerdown', (e) => {
+      if (this.region && !this.region(e.clientX, e.clientY)) return;
       e.preventDefault();
-      if (e.pointerType === 'mouse') { this.mouseBoost = true; this.pointTo(e.clientX, e.clientY); return; }
+      if (e.pointerType === 'mouse') { if (mouse) { this.mouseBoost = true; this.pointTo(e.clientX, e.clientY); } return; }
       if (this.joy) return;
       this.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
       if (this.mode === 'finger') this.pointTo(e.clientX, e.clientY);
     });
     on(el, 'pointermove', (e) => {
-      if (e.pointerType === 'mouse') { this.pointTo(e.clientX, e.clientY); return; }
+      if (e.pointerType === 'mouse') { if (mouse && (!this.region || this.region(e.clientX, e.clientY))) this.pointTo(e.clientX, e.clientY); return; }
       if (!this.joy || e.pointerId !== this.joy.id) return;
       e.preventDefault();
       this.joy.x = e.clientX; this.joy.y = e.clientY;
@@ -63,14 +74,15 @@ export class Input {
   }
 
   poll() {
-    const k = this.keys;
+    const k = this.keys, ks = this.keyset;
+    const any = (list) => list.some((c) => k.has(c));
     let kx = 0, ky = 0;
-    if (k.has('ArrowLeft') || k.has('KeyA')) kx -= 1;
-    if (k.has('ArrowRight') || k.has('KeyD')) kx += 1;
-    if (k.has('ArrowUp') || k.has('KeyW')) ky -= 1;
-    if (k.has('ArrowDown') || k.has('KeyS')) ky += 1;
+    if (any(ks.left)) kx -= 1;
+    if (any(ks.right)) kx += 1;
+    if (any(ks.up)) ky -= 1;
+    if (any(ks.down)) ky += 1;
     if (kx || ky) this.angle = Math.atan2(ky, kx);
-    this.boost = this.boostPointers.size > 0 || k.has('Space') || this.mouseBoost;
+    this.boost = this.boostPointers.size > 0 || any(ks.boost) || this.mouseBoost;
   }
 
   destroy() {

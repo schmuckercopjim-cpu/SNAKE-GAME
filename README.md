@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 4 – Themenwelten (Version 0.4.0)**
+**Stand: Phase 5 – Extras, Schwierigkeitsgrade & Zwei-Spieler-Modus (Version 0.5.0)**
 
 ▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
 
@@ -27,7 +27,54 @@ Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad –
 | iPad (Finger folgen) | Die Schlange schwimmt zum Finger | ⚡-Knopf |
 | Computer | Maus zeigen oder Pfeiltasten / WASD | Maustaste oder Leertaste |
 
+Zu zweit: Spieler 1 steuert auf der linken (bzw. oberen) Bildschirmhälfte, Spieler 2 auf der rechten (bzw. unteren). Tastatur: Spieler 1 `W A S D` + Leertaste, Spieler 2 Pfeiltasten + Enter.
+
 Pause: ❚❚-Knopf oben rechts (oder `Esc`/`P`). Die Sprint-Energie (gelber Ring) lädt sich von selbst wieder auf.
+
+---
+
+## Extras, Schwierigkeit & zu zweit (Phase 5)
+
+**Vor jeder neuen Runde** erscheint ein Start-Dialog:
+
+* **Allein** oder **zu zweit** (zwei Kinder auf einem iPad, geteilter Bildschirm)
+* **Mitspieler:** ein anderes Profil (bekommt seine eigenen Edelsteine) oder **Gast**
+* **Gegner-Stärke:**
+
+| Stufe | Gegner | Verhalten |
+|---|---|---|
+| 🐣 Sehr leicht | 5, meist kleiner, langsamer | jagen dich nie, 5 s Start-Schild |
+| 🙂 Leicht (Standard) | 6, meist kleiner | selten frech, 4 s Schild |
+| 😎 Normal | 7 | fairer Kampf |
+| 🔥 Schwer | 9, größer und schneller | jagen dich gezielt |
+
+* **Welt** auswählen. „▶ Nochmal“ startet sofort wieder mit derselben Auswahl.
+
+**Zu zweit im Team:** Beide spielen zusammen gegen die Computer-Schlangen und können sich nicht gegenseitig
+fressen. Wer zusammenstößt, ist nach 3 Sekunden wieder da. Eine Runde dauert 3 Minuten. Am Ende gibt es
+ein Team-Ergebnis, und jedes Profil bekommt Edelsteine, Erfolge und Tagesziele separat gutgeschrieben.
+Querformat = links/rechts geteilt, Hochformat = oben/unten. Zwei-Spieler-Runden werden nicht zum
+Fortsetzen gespeichert, aber gesammelte Edelsteine und Erfolge bleiben sofort erhalten.
+
+**Power-ups** (schwebende Blasen im Spielfeld, nur für Spieler):
+
+| | Power-up | Wirkung |
+|---|---|---|
+| 🧲 | Magnet | zieht Futter von weit her an (12 s) |
+| ⚡ | Turbo | unendlich sprinten (10 s) |
+| ✨ | Doppelt | doppelte Punkte (15 s) |
+| 🛡️ | Schild | unverwundbar (8 s) |
+| 💎 | Edelstein-Regen | 6 Edelsteine rund um dich |
+
+Aktive Power-ups stehen mit Restzeit unter der Punkteanzeige.
+
+**🏆 Erfolge:** 18 Abzeichen (z. B. „Werde 150 lang“, „Besiege 25 Schlangen“, „Spiele in allen 4 Welten“),
+jedes mit fester Edelstein-Belohnung. Zwei besondere Schlangen gibt es **nur** als Belohnung:
+🐲 **Drache** (25 Schlangen besiegen) und 🦄 **Einhorn** (an 5 Tagen alle Tagesziele schaffen).
+Erfolge ploppen schon mitten im Spiel auf.
+
+**📅 Tagesziele:** Jeden Tag drei neue Ziele (leicht/mittel/schwer, +10/+15/+20 💎), alle drei geschafft:
++25 💎 extra. Fortschritt zählt über alle Runden des Tages. Alle Belohnungen sind fest – kein Glücksspiel.
 
 ---
 
@@ -140,8 +187,9 @@ snake-adventure/
 │   ├── profiles.js     Profile prüfen/speichern, Export/Import, automatische Sicherungen
 │   ├── audio.js        Soundeffekte per Web Audio (keine Dateien nötig)
 │   ├── music.js        Hintergrundmusik pro Welt (Web Audio)
+│   ├── achievements.js Erfolge und tägliche Ziele
 │   └── game/
-│       ├── game.js     Spielschleife, Kollisionen, Kamera, Zeichnen
+│       ├── game.js     Spielschleife, Kollisionen, Power-ups, geteilter Bildschirm, Zeichnen
 │       ├── snake.js    Schlangen-Bewegung und Wachstum
 │       ├── ai.js       Gegner-KI
 │       ├── input.js    Touch-Joystick, Maus, Tastatur
@@ -182,6 +230,17 @@ python3 -m http.server 8080
 - [x] Größere Schlange rammen → Runde endet, Ergebnisfenster
 - [x] Seite neu laden → Profile, Edelsteine und Rekorde sind noch da
 - [x] App in den Hintergrund → Spiel pausiert automatisch und speichert
+
+### Testliste Phase 5
+- [x] Start-Dialog: Spieleranzahl, Mitspieler, 4 Schwierigkeitsstufen, Welt
+- [x] „Sehr leicht“: 5 Gegner, die den Spieler nie jagen; Schwierigkeit bleibt beim Fortsetzen erhalten
+- [x] Power-ups einsammeln (Magnet, Edelstein-Regen …), Anzeige mit Restzeit
+- [x] Erfolge und Tagesziele werden mitten im Spiel vergeben, Edelsteine sofort gutgeschrieben
+- [x] Zu zweit: zwei Ansichten, Touch links/rechts steuert die richtige Schlange
+- [x] Zu zweit: Zusammenstoß → nach 3 s wieder da; nach 3 Minuten Team-Ergebnis
+- [x] Beide Profile bekommen Runden, Erfolge und Edelsteine getrennt gespeichert
+- [x] Hochformat zu zweit: oben/unten geteilt
+- [x] Belohnungs-Schlangen im Shop nicht kaufbar; Phase 1–4 Tests weiterhin grün
 
 ### Testliste Phase 4
 - [x] Welten-Seite mit Vorschaubildern, Auswahl wird pro Profil gespeichert
@@ -233,5 +292,5 @@ ohne Internet sofort startet.
 | 2 | Spielstand fortsetzen, Backup/Export/Import, Speicher-Härtung | ✅ fertig |
 | 3 | Edelstein-Shop, Skins freischalten | ✅ fertig |
 | 4 | Welten: Halloween, Weihnachten, Ostern | ✅ fertig |
-| 5 | Power-ups, Erfolge, Herausforderungen, tägliche Ziele | ⏳ |
+| 5 | Power-ups, Erfolge, tägliche Ziele, Belohnungs-Schlangen, Schwierigkeitsgrade, Zwei-Spieler-Modus | ✅ fertig |
 | 6 | PWA, Service Worker, Offline-Schnellstart, App-Icon | ⏳ |

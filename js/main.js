@@ -2,7 +2,8 @@
 // Die Spiel-Engine wird erst beim Tippen auf "Spielen" nachgeladen – so startet die App schneller.
 import * as store from './storage.js';
 import * as P from './profiles.js';
-import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, skinById, worldById, seasonalWorld, VERSION } from './config.js';
+import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, DIFFICULTY, POWERUPS, COOP_TIME, skinById, worldById, seasonalWorld, VERSION } from './config.js';
+import * as A from './achievements.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
 import * as SP from './game/sprites.js';
@@ -151,7 +152,7 @@ const TILES = [
   { id: 'mysnakes', ic: '🐍', t: 'Meine Schlangen', c: '#2fb84f' },
   { id: 'worlds', ic: '🌍', t: 'Welten', c: '#8e6cff' },
   { id: 'rewards', ic: '🎁', t: 'Belohnungen', c: '#f0569e' },
-  { id: 'achievements', ic: '🏆', t: 'Erfolge', c: '#e8a400', soon: 'Phase 5' },
+  { id: 'achievements', ic: '🏆', t: 'Erfolge', c: '#e8a400' },
   { id: 'settings', ic: '⚙️', t: 'Einstellungen', c: '#5c6cfa' },
 ];
 
@@ -167,9 +168,14 @@ function renderMenu() {
   $('#m-best').textContent = sr
     ? `Deine Runde ist gespeichert: Länge ${sr.player.g.length / 2} · ${sr.stats.score} Punkte`
     : p.progress.highscore ? `Dein Rekord: ${p.progress.highscore} Punkte` : 'Friss Kugeln und werde die längste Schlange!';
+  const daily = A.ensureDaily(p);
+  const badge = {
+    rewards: `${daily.goals.filter((g) => g.done).length}/3 ✔`,
+    achievements: `${Object.keys(p.progress.achievements).length}/${A.ACHIEVEMENTS.length}`,
+  };
   $('#tiles').innerHTML = TILES.map((t) => `
     <button class="tile" style="--c:${t.c}" data-tile="${t.id}">
-      <span class="ic">${t.ic}</span><span>${t.t}</span>${t.soon ? `<span class="soon">${t.soon}</span>` : ''}
+      <span class="ic">${t.ic}</span><span>${t.t}</span>${badge[t.id] ? `<span class="soon">${badge[t.id]}</span>` : ''}
     </button>`).join('');
   $$('[data-tile]').forEach((b) => b.onclick = () => {
     audio.play('click');
@@ -185,7 +191,7 @@ const PAGES = {
   mysnakes: { title: 'Meine Schlangen', html: mySnakesHtml, bind: bindMySnakes },
   worlds: { title: 'Welten', html: worldsHtml, bind: bindWorlds },
   rewards: { title: 'Belohnungen', html: rewardsHtml },
-  achievements: { title: 'Erfolge', html: achievementsHtml },
+  achievements: { title: 'Erfolge', html: achievementsHtml, bind: drawPreviews },
   backup: { title: 'Spielstände sichern', html: backupHtml, bind: bindBackup },
 };
 
@@ -204,7 +210,7 @@ const SETTINGS_UI = [
   ['music', 'Musik', [[true, 'An'], [false, 'Aus']]],
   ['control', 'Steuerung', [['joystick', 'Joystick'], ['finger', 'Finger folgen']]],
   ['boostSide', 'Sprint-Knopf', [['left', 'Links'], ['right', 'Rechts']]],
-  ['difficulty', 'Gegner', [['leicht', 'Leicht'], ['normal', 'Normal'], ['schwer', 'Schwer']]],
+  ['difficulty', 'Gegner', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.icon + ' ' + d.name])],
   ['quality', 'Grafik', [['auto', 'Automatisch'], ['hoch', 'Schön'], ['sparsam', 'Sparsam']]],
   ['showNames', 'Namen anzeigen', [[true, 'An'], [false, 'Aus']]],
 ];
@@ -219,6 +225,7 @@ function settingsHtml() {
     <p><b>Joystick:</b> Finger irgendwo auf das Spielfeld legen und in die Richtung ziehen, in die die Schlange schwimmen soll.</p>
     <p><b>Finger folgen:</b> Die Schlange schwimmt dorthin, wo dein Finger ist.</p>
     <p><b>⚡ Sprint:</b> Gedrückt halten, um schneller zu sein. Der gelbe Ring zeigt deine Energie.</p>
+    <p><b>Zu zweit:</b> Jeder steuert auf seiner Bildschirmhälfte. Mit Tastatur: Spieler 1 W A S D + Leertaste, Spieler 2 Pfeiltasten + Enter.</p>
   </div>
   <div class="panel"><h3>Spielstände</h3>
     <p>Sichere deine Spielstände als Datei – zum Beispiel für ein neues iPad.</p>
@@ -268,6 +275,7 @@ function shopCard(s) {
   const owned = pr.unlockedSkins.includes(s.id), sel = pr.selectedSkin === s.id;
   let action;
   if (sel) action = '<span class="tag ok">✔ Ausgewählt</span>';
+  else if (s.reward && !owned) action = `<span class="tag reward">🏆 Belohnung für den Erfolg „${esc(A.achById(s.reward)?.name || '')}“</span>`;
   else if (owned) action = `<button class="btn small green" data-use="${s.id}">Benutzen</button>`;
   else if (pr.gems >= s.price) action = `<button class="btn small buy" data-buy="${s.id}">💎 ${s.price} · Kaufen</button>`;
   else {
@@ -280,7 +288,7 @@ function shopCard(s) {
 }
 
 function shopHtml() {
-  const sorted = [...SKINS].sort((a, b) => a.price - b.price);
+  const sorted = [...SKINS].sort((a, b) => (!!a.reward - !!b.reward) || (a.price - b.price));
   return `<p class="note">Sammle 💎 Edelsteine im Spiel und schalte neue Schlangen frei. Jede hat eigene Farben, Effekte und ein Accessoire!</p>
   <div class="cards">${sorted.map(shopCard).join('')}</div>`;
 }
@@ -310,10 +318,11 @@ function confirmBuy(skin) {
   $('#buy-ok', m).onclick = async () => {
     const pr = current.progress;
     // nochmal prüfen – doppeltes Tippen darf nicht zweimal abbuchen
-    if (pr.unlockedSkins.includes(skin.id) || pr.gems < skin.price) { closeModal(); openPage('shop'); return; }
+    if (skin.reward || pr.unlockedSkins.includes(skin.id) || pr.gems < skin.price) { closeModal(); openPage('shop'); return; }
     pr.gems -= skin.price;
     pr.unlockedSkins.push(skin.id);
     pr.selectedSkin = skin.id;
+    const got = A.check(current);
     await P.save(current);
     audio.play('win');
     const mm = openModal(`
@@ -321,6 +330,7 @@ function confirmBuy(skin) {
         <h3>🎉 Freigeschaltet! 🎉</h3>
         <canvas width="300" height="150" data-skin="${skin.id}" class="big-prev"></canvas>
         <p><b>${esc(skin.name)}</b> gehört jetzt dir und ist ausgewählt.</p>
+        ${earnedHtml(got)}
         <div class="row"><button class="btn" data-x>Zum Shop</button><button class="btn green" id="try">▶ Gleich ausprobieren</button></div>
       </div>`);
     drawPreviews();
@@ -392,23 +402,60 @@ function statsHtml() {
     <div class="stat"><b>${pr.totalKills}</b><small>Schlangen besiegt</small></div>
     <div class="stat"><b>${Math.round(pr.totalFood)}</b><small>Kugeln gefressen</small></div>
     <div class="stat"><b>${mins}</b><small>Minuten gespielt</small></div>
+    <div class="stat"><b>${pr.totalGems}</b><small>Edelsteine gesammelt</small></div>
+    <div class="stat"><b>${pr.powerups}</b><small>Power-ups</small></div>
+    <div class="stat"><b>${pr.coopRounds}</b><small>Runden zu zweit</small></div>
   </div>`;
 }
 
+function dailyHtml(p) {
+  const d = A.ensureDaily(p);
+  return `<div class="goals">${d.goals.map((g, i) => {
+    const t = A.DAILY_TYPES[g.type], have = Math.min(g.goal, g.have);
+    return `<div class="goal ${g.done ? 'done' : ''}"><span class="gi">${g.done ? '✅' : t.icon}</span>
+      <div class="gt"><b>${esc(t.text(g.goal))}</b>
+        <div class="bar"><i style="width:${Math.floor(have / g.goal * 100)}%"></i><span>${have} / ${g.goal}</span></div></div>
+      <span class="gr">+${A.DAILY_REWARDS[i]} 💎</span></div>`;
+  }).join('')}
+  <p class="note">${d.bonus ? '🎁 Alle Tagesziele geschafft – super! Morgen gibt es neue.' : `🎁 Schaffst du alle drei, gibt es <b>+${A.DAILY_BONUS} 💎</b> extra.`}</p></div>`;
+}
+
 function rewardsHtml() {
-  return `<div class="panel"><h3>💎 ${current.progress.gems} Edelsteine</h3>
+  return `<div class="panel"><h3>📅 Tagesziele</h3>
+    <p>Jeden Tag gibt es drei neue Ziele. Fortschritt zählt in allen Runden des Tages.</p>${dailyHtml(current)}</div>
+  <div class="panel"><h3>💎 ${current.progress.gems} Edelsteine</h3>
     <p>So bekommst du Edelsteine:</p>
     <p>• Funkelnde Edelsteine im Spielfeld einsammeln: <b>+1</b></p>
     <p>• Am Ende jeder Runde: <b>+1 für je 50 Punkte</b></p>
     <p>• Große Schlangen besiegen: sie lassen <b>1–3 Edelsteine</b> fallen</p>
-    <p>Mit Edelsteinen kaufst du im <b>Schlangen-Shop</b> neue Schlangen.</p>
-    <p>Bald dazu: tägliche Ziele und Herausforderungen.</p></div>
+    <p>• Tagesziele und 🏆 Erfolge schaffen</p>
+    <p>Mit Edelsteinen kaufst du im <b>Schlangen-Shop</b> neue Schlangen.</p></div>
+  <div class="panel"><h3>✨ Power-ups im Spiel</h3>
+    <p>Schwebende Blasen im Spielfeld – einfach durchschwimmen!</p>
+    ${Object.values(POWERUPS).map((q) => `<p>${q.icon} <b>${esc(q.name)}:</b> ${esc(q.text)}${q.dur ? ` (${q.dur} Sekunden)` : ''}</p>`).join('')}</div>
   <div class="panel"><h3>Deine Statistik</h3>${statsHtml()}</div>`;
 }
 
 function achievementsHtml() {
-  return `<p class="note">Erfolge mit Abzeichen kommen in Phase 5. Deine bisherigen Leistungen werden schon gezählt.</p>
-  <div class="panel">${statsHtml()}</div>`;
+  const pr = current.progress;
+  const n = Object.keys(pr.achievements).length;
+  return `<p class="note">Du hast <b>${n} von ${A.ACHIEVEMENTS.length}</b> Erfolgen geschafft.</p>
+  <div class="badges">${A.ACHIEVEMENTS.map((a) => {
+    const done = !!pr.achievements[a.id], have = A.achProgress(current, a);
+    const skin = a.skin ? skinById(a.skin) : null;
+    return `<div class="badge ${done ? 'done' : ''}"><span class="bi">${a.icon}</span><b>${esc(a.name)}</b><small>${esc(a.text)}</small>
+      ${done ? `<span class="tag ok">✔ Geschafft</span>` : `<div class="bar"><i style="width:${Math.floor(have / a.goal * 100)}%"></i><span>${have} / ${a.goal}</span></div>`}
+      <small class="rw">+${a.gems} 💎${skin ? ` + Schlange „${esc(skin.name)}“` : ''}</small>
+      ${skin ? `<canvas width="300" height="150" data-skin="${skin.id}"></canvas>` : ''}</div>`;
+  }).join('')}</div>
+  <div class="panel" style="margin-top:16px"><h3>Deine Statistik</h3>${statsHtml()}</div>`;
+}
+
+// Liste neu geschaffter Erfolge / Tagesziele (Rundenende, Kauf)
+function earnedHtml(list) {
+  if (!list || !list.length) return '';
+  return `<div class="earned">${list.map((g) => `<div><span>${g.icon}</span><b>${esc(g.name)}</b>
+    <small>${esc(g.text)}${g.skin ? ` · Neue Schlange: <b>${esc(g.skin.name)}</b>!` : ''}</small><em>+${g.gems} 💎</em></div>`).join('')}</div>`;
 }
 
 // Animierte Schlangenvorschau (Shop, Meine Schlangen, Kauf-Dialog). Läuft nur, solange sie sichtbar ist.
@@ -598,41 +645,123 @@ async function doImport(list, choices) {
 }
 
 // ---------- Spielrunde ----------
-async function startGame(resume = false) {
+let lastSetup = null; // letzte Auswahl im Start-Dialog (für "Nochmal")
+const DIFF_TEXT = {
+  sehrleicht: 'Gegner sind klein, langsam und jagen dich nie.',
+  leicht: 'Gegner sind meist kleiner und selten frech.',
+  normal: 'Ein fairer Kampf.',
+  schwer: 'Große, schnelle Gegner, die dich jagen!',
+};
+
+function guestProfile() {
+  const g = P.normalize({ id: 'guest', name: 'Gast', avatar: AVATARS[AVATARS.length - 1] });
+  g.isGuest = true;
+  return g;
+}
+
+// Start-Dialog: Wie viele Spieler? Mitspieler? Schwierigkeit? Welt?
+function openSetup() {
+  const others = profiles.filter((p) => p.id !== current.id);
+  // Spieleranzahl/Mitspieler merken wir pro Profil; Schwierigkeit und Welt stehen im Profil selbst
+  const st = lastSetup?.owner === current.id ? { ...lastSetup } : { players: 1, partner: null };
+  st.difficulty = current.settings.difficulty;
+  st.world = current.progress.selectedWorld;
+  if (st.partner !== 'guest' && !others.some((p) => p.id === st.partner)) st.partner = others[0]?.id || 'guest';
+  const worlds = WORLDS.filter((w) => w.available);
+  const html = () => `
+    <div class="dialog wide setup"><h3>Neue Runde</h3>
+      <h4>Wer spielt?</h4>
+      <div class="choices two-col">
+        <button data-pl="1" class="${st.players === 1 ? 'sel' : ''}"><span>${esc(current.avatar)}</span><b>Allein</b><small>Werde die längste Schlange</small></button>
+        <button data-pl="2" class="${st.players === 2 ? 'sel' : ''}"><span>👥</span><b>Zu zweit</b><small>Im Team auf einem iPad</small></button>
+      </div>
+      ${st.players === 2 ? `<h4>Mitspieler</h4>
+      <div class="mates">${others.map((p) => `<button data-mate="${esc(p.id)}" class="${st.partner === p.id ? 'sel' : ''}">${avatarHtml(p, 'small')}<b>${esc(p.name)}</b></button>`).join('')}
+        <button data-mate="guest" class="${st.partner === 'guest' ? 'sel' : ''}"><span class="avatar small" style="--c:#b8c4d0">🙂</span><b>Gast</b></button></div>
+      <p class="note">Ihr spielt zusammen gegen die Computer-Schlangen – jeder auf seiner Bildschirmhälfte. Eine Runde dauert ${COOP_TIME / 60} Minuten.
+        Wer zusammenstößt, ist nach 3 Sekunden wieder da. ${st.partner === 'guest' ? 'Ein Gast sammelt nichts für ein Profil.' : 'Jeder bekommt seine Edelsteine aufs eigene Profil.'}</p>` : ''}
+      <h4>Wie stark sind die Gegner?</h4>
+      <div class="choices diffs">${Object.entries(DIFFICULTY).map(([k, d]) => `
+        <button data-diff="${k}" class="${st.difficulty === k ? 'sel' : ''}"><span>${d.icon}</span><b>${d.name}</b><small>${DIFF_TEXT[k]}</small></button>`).join('')}</div>
+      <h4>Welt</h4>
+      <div class="seg">${worlds.map((w) => `<button data-w="${w.id}" class="${st.world === w.id ? 'sel' : ''}">${esc(w.name)}</button>`).join('')}</div>
+      <div class="row"><button class="btn" data-x>Zurück</button><button class="btn green" id="su-go">▶ Los geht’s!</button></div>
+    </div>`;
+  const m = openModal(html());
+  const bind = () => {
+    const upd = (fn) => (e) => { fn(e.currentTarget.dataset); audio.play('click'); openModal(html()); bind(); };
+    $$('[data-pl]', m).forEach((b) => b.onclick = upd((d) => (st.players = +d.pl)));
+    $$('[data-mate]', m).forEach((b) => b.onclick = upd((d) => (st.partner = d.mate)));
+    $$('[data-diff]', m).forEach((b) => b.onclick = upd((d) => (st.difficulty = d.diff)));
+    $$('[data-w]', m).forEach((b) => b.onclick = upd((d) => (st.world = d.w)));
+    $('[data-x]', m).onclick = closeModal;
+    $('#su-go', m).onclick = () => {
+      lastSetup = { ...st, owner: current.id };
+      current.settings.difficulty = st.difficulty;
+      current.progress.selectedWorld = st.world;
+      startGame(false, st);
+    };
+  };
+  bind();
+}
+
+const statEls = (i) => {
+  const r = $(`#hs-${i}`);
+  return { score: $('[data-s=score]', r), length: $('[data-s=length]', r), gems: $('[data-s=gems]', r), pow: $('[data-s=pow]', r) };
+};
+
+// resume = gespeicherte Runde fortsetzen; setup = Auswahl aus dem Start-Dialog
+async function startGame(resume = false, setup = null) {
   if (!current || starting) return;
+  if (!(resume && savedRound) && !setup) { openSetup(); return; }
   starting = true;
   try {
     audio.unlock();
     applySound();
     if (!gameModule) gameModule = await import('./game/game.js');
-    const pr = current.progress;
-    let snap = null;
-    if (resume && savedRound) snap = savedRound;
-    else if (savedRound) {
+    const snap = resume && savedRound ? savedRound : null;
+    if (!snap && savedRound) {
       // Eine neue Runde ersetzt die gespeicherte: deren Ergebnis wird jetzt gutgeschrieben.
-      addRoundTotals(savedRound.stats);
+      creditRound(current, savedRound.stats, false);
       await P.saveWithRound(current, null);
     }
     savedRound = null;
+    if (snap) setup = { players: 1, difficulty: DIFFICULTY[snap.difficulty] ? snap.difficulty : current.settings.difficulty, world: snap.world };
+    const multi = setup.players === 2;
+    const mate = multi ? (profiles.find((p) => p.id === setup.partner && p.id !== current.id) || guestProfile()) : null;
+    const members = mate ? [current, mate] : [current];
+    const world = worldById(setup.world || current.progress.selectedWorld);
     closeModal();
     show('game');
-    $('#s-game .hud').classList.toggle('left-boost', current.settings.boostSide === 'left');
-    round = { finalized: false, prevBest: snap ? Math.min(+snap.prevBest || 0, pr.highscore) : pr.highscore };
+    const hud = $('#s-game .hud');
+    hud.classList.toggle('two', multi);
+    hud.classList.toggle('left-boost', !multi && current.settings.boostSide === 'left');
+    $('#hs-1').hidden = !multi; $('#btn-boost2').hidden = !multi; $('#h-timer').hidden = !multi;
+    round = {
+      finalized: false, multi, setup,
+      members: members.map((p, i) => ({ profile: p, earned: [], prevBest: i === 0 && snap ? Math.min(+snap.prevBest || 0, p.progress.highscore) : p.progress.highscore })),
+    };
+    for (const p of members) if (!p.isGuest && !p.progress.worldsPlayed.includes(world.id)) p.progress.worldsPlayed.push(world.id);
+    const skins = members.map((p) => skinById(p.progress.selectedSkin));
+    // Gleiche Schlange bei beiden? Dann bekommt Spieler 2 für diese Runde andere Farben, damit man sich unterscheiden kann.
+    if (mate && (mate.isGuest || skins[1].id === skins[0].id)) skins[1] = skinById(skins[0].id === 'ocean' ? 'berry' : 'ocean');
     game = new gameModule.Game({
       canvas: $('#game'),
-      hud: { score: $('#h-score'), length: $('#h-length'), gems: $('#h-gems'), board: $('#h-board'), mini: $('#h-mini'), boost: $('#btn-boost') },
-      profile: current,
-      skin: skinById(pr.selectedSkin),
-      world: worldById(snap?.world || pr.selectedWorld),
+      hud: { root: hud, stats: [statEls(0), statEls(1)], board: $('#h-board'), mini: $('#h-mini'), boosts: [$('#btn-boost'), $('#btn-boost2')], timer: $('#h-timer') },
+      players: members.map((p, i) => ({ profile: p, skin: skins[i] })),
+      world,
       settings: current.settings,
+      difficulty: setup.difficulty,
+      timeLimit: COOP_TIME,
       audio,
       music,
-      onGem: () => {
-        pr.gems++;
+      onGem: (pi) => {
+        members[pi].progress.gems++;
         if (performance.now() - lastGemSave > 1500) { lastGemSave = performance.now(); saveLive(); }
       },
       onProgress: () => saveLive(),
-      onEnd: (st) => { finishRound(st); showGameOver(st); },
+      onTick: () => liveCheck(),
+      onEnd: (res) => { finishRound(); showGameOver(res); },
     });
     game.start(snap);
     saveLive();
@@ -641,59 +770,84 @@ async function startGame(resume = false) {
   }
 }
 
-// Rundenergebnis dem dauerhaften Fortschritt gutschreiben. Gibt den Rundenbonus zurück.
-function addRoundTotals(st) {
-  const pr = current.progress;
+// Erfolge und Tagesziele schon während der Runde prüfen (alle 0,25 s, sehr günstig)
+function liveCheck() {
+  if (!game || !round || round.finalized) return;
+  round.members.forEach((m, i) => {
+    if (m.profile.isGuest) return;
+    const got = A.check(m.profile, game.pstats[i]);
+    if (!got.length) return;
+    m.earned.push(...got);
+    got.forEach((g, k) => game.notify(i, `${g.icon} ${g.name} +${g.gems} 💎`, '#ffe14d', k));
+    audio.play('win');
+    if (round.multi) P.save(m.profile); else saveLive();
+  });
+}
+
+// Rundenergebnis dem dauerhaften Fortschritt gutschreiben.
+function creditRound(p, st, coop) {
+  const pr = p.progress;
   const bonus = Math.floor((+st.score || 0) / 50);
   pr.gems += bonus;
   pr.gamesPlayed++;
   pr.totalFood += Math.round(+st.food || 0);
   pr.totalKills += +st.kills || 0;
+  pr.totalGems += +st.gems || 0;
+  pr.powerups += +st.powerups || 0;
   pr.playSeconds += Math.round(+st.seconds || 0);
   pr.highscore = Math.max(pr.highscore, +st.score || 0);
   pr.bestLength = Math.max(pr.bestLength, +st.maxLength || 0);
-  return bonus;
+  if (coop) pr.coopRounds++;
+  A.commitDaily(p, st);
+  return { bonus, earned: A.check(p) };
 }
 
-function bumpRecords(st) {
-  const pr = current.progress;
+function bumpRecords(p, st) {
+  const pr = p.progress;
   pr.highscore = Math.max(pr.highscore, st.score);
   pr.bestLength = Math.max(pr.bestLength, st.maxLength);
 }
 
 function liveSnapshot() {
   const snap = game.snapshot();
-  if (snap) snap.prevBest = round.prevBest;
+  if (snap) snap.prevBest = round.members[0].prevBest;
   return snap;
 }
 
 // Zwischenspeichern: Profil + Rundenstand in einem Schritt.
 // Läuft alle 10 s, beim Einsammeln von Edelsteinen und sobald die App in den Hintergrund geht.
+// Zwei-Spieler-Runden werden nicht fortgesetzt – gesammelte Edelsteine und Erfolge bleiben aber gespeichert.
 function saveLive() {
   if (!current) return;
-  if (!game || !round) return P.save(current);
-  if (round.finalized) return P.save(current);
-  if (game.over) { finishRound(game.stats); return; }
-  bumpRecords(game.stats);
+  if (!game || !round || round.finalized) return P.save(current);
+  if (game.over) { finishRound(); return; }
+  round.members.forEach((m, i) => { if (!m.profile.isGuest) bumpRecords(m.profile, game.pstats[i]); });
+  if (round.multi) { round.members.forEach((m) => { if (!m.profile.isGuest) P.save(m.profile); }); return; }
   return P.saveWithRound(current, liveSnapshot());
 }
 
-function finishRound(st) {
-  if (!round || round.finalized) return;
+function finishRound() {
+  if (!round || round.finalized || !game) return;
   round.finalized = true;
-  round.bonus = addRoundTotals(st);
-  round.newBest = st.score > round.prevBest && st.score > 0;
-  P.saveWithRound(current, null);
+  round.members.forEach((m, i) => {
+    const st = game.pstats[i];
+    m.bonus = Math.floor(st.score / 50);
+    if (m.profile.isGuest) return;
+    m.newBest = st.score > m.prevBest && st.score > 0;
+    const r = creditRound(m.profile, st, round.multi);
+    m.earned.push(...r.earned);
+    if (round.multi) P.save(m.profile); else P.saveWithRound(m.profile, null);
+  });
 }
 
-// Zurück ins Menü: Eine laufende Runde bleibt gespeichert und kann fortgesetzt werden.
+// Zurück ins Menü: Eine laufende Ein-Spieler-Runde bleibt gespeichert und kann fortgesetzt werden.
 function leaveGame() {
   if (game) {
-    if (!game.over && round && !round.finalized) {
-      bumpRecords(game.stats);
+    if (!round.multi && !game.over && !round.finalized) {
+      bumpRecords(current, game.stats);
       savedRound = liveSnapshot();
       P.saveWithRound(current, savedRound);
-    } else finishRound(game.stats);
+    } else finishRound();
     game.destroy(); game = null;
   }
   closeModal();
@@ -701,38 +855,72 @@ function leaveGame() {
   show('menu');
 }
 
-function showGameOver(st) {
-  const who = game?.killerName;
+function again() { const s = round?.setup; game?.destroy(); game = null; startGame(false, s); }
+
+function showGameOver(res) {
+  if (round.multi) return showTeamResult(res);
+  const st = res.players[0], me = round.members[0];
+  const who = res.killerName;
   const m = openModal(`
     <div class="dialog">
       <h3>${st.score >= 100 ? 'Super gespielt!' : 'Gut gemacht!'}</h3>
       <p>${who ? `Du bist mit der größeren Schlange <b>${esc(who)}</b> zusammengestoßen.` : 'Deine Runde ist vorbei.'}</p>
       <div class="big-score">${st.score}</div><small>Punkte</small><br>
-      ${round.newBest ? '<span class="newbest">⭐ Neuer Rekord! ⭐</span>' : ''}
+      ${me.newBest ? '<span class="newbest">⭐ Neuer Rekord! ⭐</span>' : ''}
       <div class="res-grid">
         <div><b>${st.maxLength}</b><small>Länge</small></div>
         <div><b>${st.kills}</b><small>Schlangen gefuttert</small></div>
-        <div><b>+${st.gems + round.bonus}</b><small>💎 Edelsteine</small></div>
+        <div><b>+${st.gems + me.bonus}</b><small>💎 Edelsteine</small></div>
       </div>
+      ${earnedHtml(me.earned)}
       <div class="row"><button class="btn" id="go-menu">Menü</button><button class="btn green" id="go-again">▶ Nochmal</button></div>
     </div>`);
-  if (round.newBest) audio.play('win');
-  $('#go-again', m).onclick = () => { game?.destroy(); game = null; startGame(false); };
+  if (me.newBest || me.earned.length) audio.play('win');
+  $('#go-again', m).onclick = again;
+  $('#go-menu', m).onclick = leaveGame;
+}
+
+function showTeamResult(res) {
+  const team = res.players.reduce((a, p) => a + p.score, 0);
+  const m = openModal(`
+    <div class="dialog wide">
+      <h3>🤝 Tolles Team!</h3>
+      <p>Zusammen habt ihr <b>${team}</b> Punkte geschafft.</p>
+      <div class="team">${round.members.map((mb, i) => {
+        const st = res.players[i];
+        return `<div class="tcol">${avatarHtml(mb.profile)}<b class="tn">${esc(mb.profile.name)}</b>
+          <div class="big-score">${st.score}</div><small>Punkte</small>
+          ${mb.newBest ? '<span class="newbest">⭐ Neuer Rekord!</span>' : ''}
+          <div class="res-grid">
+            <div><b>${st.maxLength}</b><small>Länge</small></div>
+            <div><b>${st.kills}</b><small>gefuttert</small></div>
+            <div><b>+${mb.profile.isGuest ? 0 : st.gems + mb.bonus}</b><small>💎</small></div>
+          </div>
+          ${mb.profile.isGuest ? '<small>Gäste sammeln nichts fürs Profil.</small>' : earnedHtml(mb.earned)}</div>`;
+      }).join('')}</div>
+      <div class="row"><button class="btn" id="go-menu">Menü</button><button class="btn green" id="go-again">▶ Nochmal</button></div>
+    </div>`);
+  audio.play('win');
+  $('#go-again', m).onclick = again;
   $('#go-menu', m).onclick = leaveGame;
 }
 
 function showPause() {
   if (!game || game.over) return;
   game.pause();
+  const multi = round.multi;
+  const info = multi
+    ? round.members.map((mb, i) => `${esc(mb.profile.name)}: <b>${game.pstats[i].score}</b>`).join(' · ')
+    : `Punkte: <b>${game.stats.score}</b> · Länge: <b>${game.player.length}</b>`;
   const m = openModal(`
-    <div class="dialog"><h3>Pause</h3><p>Punkte: <b>${game.stats.score}</b> · Länge: <b>${game.player.length}</b></p>
+    <div class="dialog"><h3>Pause</h3><p>${info}</p>
       <div class="row" style="flex-direction:column;align-items:stretch">
         <button class="btn green" id="pz-go">▶ Weiterspielen</button>
-        <button class="btn" id="pz-menu">Zum Menü <small>(Runde bleibt gespeichert)</small></button>
+        <button class="btn" id="pz-menu">${multi ? 'Runde beenden <small>(Edelsteine bleiben)</small>' : 'Zum Menü <small>(Runde bleibt gespeichert)</small>'}</button>
         <button class="btn" id="pz-new">↻ Neue Runde</button>
       </div></div>`);
   $('#pz-go', m).onclick = () => { closeModal(); game.resume(); };
-  $('#pz-new', m).onclick = () => { finishRound(game.stats); game.destroy(); game = null; startGame(false); };
+  $('#pz-new', m).onclick = () => { finishRound(); again(); };
   $('#pz-menu', m).onclick = leaveGame;
 }
 

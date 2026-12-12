@@ -53,10 +53,33 @@ export function normalize(p) {
       selectedSkin: unlockedSkins.includes(pr.selectedSkin) ? pr.selectedSkin : 'classic',
       unlockedWorlds,
       selectedWorld: unlockedWorlds.includes(pr.selectedWorld) ? pr.selectedWorld : 'meadow',
-      achievements: pr.achievements && typeof pr.achievements === 'object' && !Array.isArray(pr.achievements) ? pr.achievements : {},
+      achievements: cleanAch(pr.achievements),
+      totalGems: Math.floor(num(pr.totalGems)),
+      powerups: Math.floor(num(pr.powerups)),
+      coopRounds: Math.floor(num(pr.coopRounds)),
+      dailyDays: Math.floor(num(pr.dailyDays)),
+      worldsPlayed: [...new Set(Array.isArray(pr.worldsPlayed) ? pr.worldsPlayed : [])].filter((id) => worldIds.includes(id)),
+      daily: cleanDaily(pr.daily),
     },
     settings,
   };
+}
+
+function cleanAch(a) {
+  const out = {};
+  if (a && typeof a === 'object' && !Array.isArray(a)) {
+    for (const [k, v] of Object.entries(a)) if (/^\w{1,20}$/.test(k) && num(v)) out[k] = num(v);
+  }
+  return out;
+}
+
+const DAILY_KEYS = ['gems', 'food', 'kills', 'powerups', 'rounds', 'length', 'score'];
+function cleanDaily(d) {
+  if (!d || typeof d !== 'object' || typeof d.date !== 'string' || !Array.isArray(d.goals) || d.goals.length !== 3) return null;
+  const goals = d.goals.map((g) => g && DAILY_KEYS.includes(g.type) && num(g.goal) > 0
+    ? { type: g.type, goal: num(g.goal), have: Math.min(num(g.have), num(g.goal)), done: g.done === true } : null);
+  if (goals.includes(null)) return null;
+  return { date: d.date.slice(0, 10), bonus: d.bonus === true, goals };
 }
 
 export async function loadAll() {

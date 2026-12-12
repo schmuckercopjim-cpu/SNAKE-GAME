@@ -6,6 +6,8 @@ export function updateAI(s, game, dt, diff) {
   s.aiTimer -= dt;
   if (s.aiTimer > 0) return;
   s.aiTimer = diff.react * (0.7 + Math.random() * 0.6);
+  // Ob diese Schlange gerade Spieler jagen "möchte" – wird nur ab und zu neu ausgewürfelt
+  if (s.huntRoll === undefined || Math.random() < 0.05) s.huntRoll = Math.random();
 
   const h = s.head;
   const half = GAME.arena / 2;
@@ -32,7 +34,7 @@ export function updateAI(s, game, dt, diff) {
           threat = Math.max(threat, w);
         }
       }
-    } else if (o.shield <= 0) {
+    } else if (o.shield <= 0 && (!o.isPlayer || s.huntRoll < diff.huntPlayer)) {
       const dx = o.head.x - h.x, dy = o.head.y - h.y;
       const d = Math.hypot(dx, dy);
       if (d < 520 && d < preyD) { prey = o; preyD = d; }
