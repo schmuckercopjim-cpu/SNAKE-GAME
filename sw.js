@@ -7,7 +7,7 @@
 //
 // WICHTIG bei jeder Änderung am Spiel: VERSION erhöhen (gleich wie in js/config.js),
 // und neue Dateien unten in FILES eintragen.
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const CACHE = 'snake-adventure-' + VERSION;
 const FILES = [
   './',

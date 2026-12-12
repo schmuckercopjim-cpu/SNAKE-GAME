@@ -19,7 +19,7 @@ export function updateAI(s, game, dt, diff) {
     if (o === s || !o.alive) continue;
     const b = o.bbox;
     if (h.x < b.x0 - sense || h.x > b.x1 + sense || h.y < b.y0 - sense || h.y > b.y1 + sense) continue;
-    if (o.length >= s.length) {
+    if (o.size >= s.size) {
       // Gefahr: Abstoßung von nahen Segmenten der größeren Schlange
       const danger = s.r * 5 + o.r * 2 + 40;
       const step = o.length > 60 ? 2 : 1;

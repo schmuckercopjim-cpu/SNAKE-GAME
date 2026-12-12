@@ -1,6 +1,6 @@
 // Zentrale Spiel-Konfiguration. Neue Schlangen, Welten und Avatare werden hier ergänzt.
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 
 export const GAME = {
   arena: 3600,          // Kantenlänge des quadratischen Spielfelds (Weltpixel)
@@ -10,6 +10,7 @@ export const GAME = {
   enemyCount: 8,
   startMass: 14,
   maxMass: 600,
+  giantSize: 590,   // ab hier gelten alle Schlangen als gleich groß ("Riesen") – keiner kann den anderen fressen
   baseSpeed: 165,
   boostSpeed: 285,
   turnRate: 4.4,        // rad/s

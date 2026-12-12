@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.7.0)**
+**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.7.1)**
 
 ▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
 
@@ -19,6 +19,8 @@ Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad –
   * **Fährst du in eine kleinere Schlange hinein**, beißt du ihr den Schwanz ab („Schnapp!“). Der abgebissene Teil wird
     zu Futter, der Teil mit dem Kopf fährt weiter. Umgekehrt kann dir eine größere Schlange auch den Schwanz abknabbern.
   * **Besiegt** ist man nur, wenn eine größere Schlange einen **am Kopf erwischt** (oder direkt hinter dem Kopf abbeißt).
+  * **Riesen 👑:** Ab Länge 590 gelten Schlangen als „Riese“ (Maximum 600). Zwei Riesen sind immer gleich groß und
+    können sich nicht fressen – sie prallen nur voneinander ab. Die Punkte zählen trotzdem weiter.
   * Gelbe Namen = kleiner als du (Beute), rote Namen = größer als du (Vorsicht!).
   * Auf der Minikarte unten links: Weiß = du, Gelb = kleiner, Rot = größer.
 * Der Spielfeldrand ist eine Hecke – dort prallt man nur ab, man verliert nicht.

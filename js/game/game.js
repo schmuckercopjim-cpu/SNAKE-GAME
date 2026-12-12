@@ -516,11 +516,11 @@ export class Game {
           if (d2 < best) { best = d2; hit = i; }
         }
         if (hit < 0) continue;
-        const bigger = a.length > b.length;
+        const bigger = a.size > b.size;
         if (hit <= HEAD_ZONE) {
           // Kopf an Kopf
           if (bigger && b.shield <= 0) this.kill(b, a);
-          else if (b.length > a.length && a.shield <= 0) this.kill(a, b);
+          else if (b.size > a.size && a.shield <= 0) this.kill(a, b);
           else this.bounce(a, segs[hit], rr);
         } else if (bigger) {
           if (b.shield <= 0) this.cut(b, hit, a);
@@ -678,7 +678,7 @@ export class Game {
       if (!s.alive) continue;
       const px = (s.head.x + half) * k, py = (s.head.y + half) * k;
       const r = s.isPlayer ? 6 : 2.5 + Math.min(4, s.length / 60);
-      x.fillStyle = s.isPlayer ? '#ffffff' : s.length > ref.length ? '#ff5d5d' : '#ffe14d';
+      x.fillStyle = s.isPlayer ? '#ffffff' : s.size > ref.size ? '#ff5d5d' : s.size === ref.size ? '#ffffff' : '#ffe14d';
       x.beginPath(); x.arc(px, py, r, 0, 6.29); x.fill();
       if (s.isPlayer) { x.strokeStyle = s.pi ? '#3a86ff' : '#2b9a3b'; x.lineWidth = 3; x.stroke(); }
     }
@@ -814,9 +814,9 @@ export class Game {
       for (const s of order) {
         if (!inView(s.head.x, s.head.y, 60)) continue;
         const [x, y] = toS(s.head.x, s.head.y - s.r - 18 - (s.skin.acc ? s.r * 0.9 : 0));
-        const label = `${s.name} · ${s.length}`;
+        const label = `${s.name} · ${s.length}${s.giant ? ' 👑' : ''}`;
         ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.strokeText(label, x, y);
-        ctx.fillStyle = s.isPlayer ? '#ffffff' : s.length > ref.length ? '#ffd0d0' : '#fff6b0';
+        ctx.fillStyle = s.isPlayer ? '#ffffff' : s.size > ref.size ? '#ffd0d0' : s.size === ref.size ? '#ffffff' : '#fff6b0';
         ctx.fillText(label, x, y);
       }
     }

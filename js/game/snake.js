@@ -38,6 +38,10 @@ export class Snake {
 
   get length() { return this.segs.length; }
   get head() { return this.segs[0]; }
+  // Größe für "wer frisst wen": die echte Masse (ohne Verzögerung beim Nachwachsen der Körperteile),
+  // gedeckelt – zwei Riesen-Schlangen am Maximum sind gleich groß und können sich nicht fressen.
+  get size() { return Math.min(Math.floor(this.mass), GAME.giantSize); }
+  get giant() { return this.mass >= GAME.giantSize; }
 
   radiusFor(n) { return 10 + Math.min(n, 400) * 0.035; }
   spacingFor(n) { return this.radiusFor(n) * 0.55; }
