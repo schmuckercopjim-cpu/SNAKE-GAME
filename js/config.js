@@ -1,6 +1,6 @@
 // Zentrale Spiel-Konfiguration. Neue Schlangen, Welten und Avatare werden hier ergänzt.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const GAME = {
   arena: 3600,          // Kantenlänge des quadratischen Spielfelds (Weltpixel)

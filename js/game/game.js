@@ -48,7 +48,26 @@ export class Game {
   }
 
   // ---------- Aufbau ----------
-  start() {
+  // snap: gespeicherter Rundenstand zum Fortsetzen (optional)
+  start(snap) {
+    let restored = false;
+    if (snap) {
+      try { this.restore(snap); restored = true; } catch (e) {
+        console.warn('Runde konnte nicht wiederhergestellt werden – neue Runde', e);
+        this.food = []; this.gemCount = 0; this.snakes = []; this.decor = []; this.respawns = [];
+        this.stats = { score: 0, gems: 0, food: 0, kills: 0, maxLength: 0, seconds: 0 };
+        this.time = 0;
+      }
+    }
+    this.restored = restored;
+    if (!restored) this.setupFresh();
+    this.cam.x = this.player.head.x; this.cam.y = this.player.head.y;
+    this.resize();
+    this.addText(this.player.head.x, this.player.head.y - 60, restored ? 'Weiter geht’s!' : 'Los geht’s!', '#ffffff', 2);
+    this.resume();
+  }
+
+  setupFresh() {
     const half = GAME.arena / 2;
     for (let i = 0; i < 70; i++) {
       this.decor.push({ x: rand(-half + 80, half - 80), y: rand(-half + 80, half - 80), type: pick(this.world.decor), s: rand(70, 130) });
@@ -62,11 +81,59 @@ export class Game {
     });
     this.snakes.push(this.player);
     for (let i = 0; i < GAME.enemyCount; i++) this.spawnEnemy(true);
+  }
 
-    this.cam.x = 0; this.cam.y = 0;
-    this.resize();
-    this.addText(0, -60, 'Los geht’s!', '#ffffff', 2);
-    this.resume();
+  // ---------- Schnappschuss (Runde fortsetzen) ----------
+  // Kompakt: Koordinaten werden gerundet, Segmente als flache Zahlenliste gespeichert.
+  snapshot() {
+    if (this.over || !this.player.alive) return null;
+    const R = Math.round;
+    const snake = (s) => ({
+      n: s.name, k: s.skin.id, m: +s.mass.toFixed(1), a: +s.angle.toFixed(3), e: +s.energy.toFixed(2),
+      ki: s.kills, sh: +Math.max(0, s.shield).toFixed(1), g: s.segs.flatMap((p) => [R(p.x), R(p.y)]),
+    });
+    return {
+      v: 1, savedAt: Date.now(), world: this.world.id, time: +this.time.toFixed(1),
+      stats: { ...this.stats },
+      player: snake(this.player),
+      enemies: this.snakes.filter((s) => s.alive && !s.isPlayer).map(snake),
+      respawns: this.respawns.length,
+      food: this.food.map((f) => (f.gem ? [R(f.x), R(f.y), 'g'] : [R(f.x), R(f.y), f.value, f.r, f.color, f.dropped ? Math.max(1, R(f.life)) : 0])),
+      decor: this.decor.map((d) => [R(d.x), R(d.y), d.type, R(d.s)]),
+    };
+  }
+
+  restore(s) {
+    if (!s || s.v !== 1 || !s.player || !Array.isArray(s.player.g) || s.player.g.length < 6) throw new Error('ungültig');
+    const half = GAME.arena / 2;
+    const clamp = (v) => Math.max(-half, Math.min(half, +v || 0));
+    const make = (d, isPlayer) => {
+      const g = d.g;
+      const sn = new Snake({
+        x: clamp(g[0]), y: clamp(g[1]), angle: +d.a || 0, mass: Math.max(3, Math.min(GAME.maxMass, +d.m || GAME.startMass)),
+        skin: isPlayer ? this.o.skin : (SKINS.find((k) => k.id === d.k) || SKINS[1]),
+        name: isPlayer ? this.o.profile.name : String(d.n || 'Schlange').slice(0, 20),
+        isPlayer, shield: isPlayer ? GAME.playerShield : Math.max(+d.sh || 0, 0.5),
+        speedFactor: isPlayer ? 1 : this.diff.speed,
+      });
+      sn.segs = [];
+      for (let i = 0; i + 1 < g.length; i += 2) sn.segs.push({ x: clamp(g[i]), y: clamp(g[i + 1]) });
+      sn.energy = Math.min(1, Math.max(0, +d.e || 1));
+      sn.kills = +d.ki || 0;
+      sn.targetAngle = sn.angle;
+      return sn;
+    };
+    this.player = make(s.player, true);
+    this.snakes = [this.player, ...(s.enemies || []).filter((d) => Array.isArray(d.g) && d.g.length >= 6).map((d) => make(d, false))];
+    for (let i = this.snakes.length - 1; i < GAME.enemyCount; i++) this.respawns.push(rand(1, 3));
+    for (const f of s.food || []) {
+      if (f[2] === 'g') { this.food.push({ x: clamp(f[0]), y: clamp(f[1]), value: 0, r: 13, phase: Math.random() * 6.28, life: Infinity, gem: true }); this.gemCount++; }
+      else this.spawnFood(clamp(f[0]), clamp(f[1]), { value: +f[2] || 1, r: +f[3] || 7, color: /^#[0-9a-f]{6}$/i.test(f[4]) ? f[4] : this.world.food[0], dropped: f[5] > 0, life: f[5] > 0 ? f[5] : Infinity });
+    }
+    this.decor = (s.decor || []).filter((d) => this.world.decor.includes(d[2])).map((d) => ({ x: +d[0], y: +d[1], type: d[2], s: +d[3] || 100 }));
+    const st = s.stats || {};
+    for (const k of Object.keys(this.stats)) this.stats[k] = +st[k] || 0;
+    this.time = +s.time || 0;
   }
 
   spawnFood(x, y, opts = {}) {

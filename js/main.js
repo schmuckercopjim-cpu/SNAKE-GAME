@@ -9,14 +9,17 @@ import { ball } from './game/sprites.js';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const MAX_PROFILES = 8;
+const { MAX_PROFILES } = P;
 
 const audio = new Audio();
 let profiles = [];
 let current = null;
 let game = null;
-let round = null;
+let round = null;        // Verwaltung der laufenden Runde (Rekord vorher, abgeschlossen?)
+let savedRound = null;   // gespeicherte, unterbrochene Runde des aktuellen Profils
 let gameModule = null;
+let starting = false;
+let lastGemSave = 0;
 
 // ---------- Start ----------
 async function boot() {
@@ -24,6 +27,7 @@ async function boot() {
   cloneLogos();
   await store.init();
   profiles = await P.loadAll();
+  P.dailyBackup(profiles);
   const last = await P.getLastId().catch(() => null);
   renderProfiles(last);
   show('profiles');
@@ -68,6 +72,7 @@ async function selectProfile(id) {
   if (!current) return;
   audio.enabled = current.settings.sound;
   audio.play('click');
+  savedRound = await P.loadRound(id);
   P.setLastId(id).catch(() => {});
   renderMenu();
   show('menu');
@@ -87,7 +92,7 @@ function editProfile(p, selectAfter) {
       <div class="pick" id="pf-av">${AVATARS.map((a) => `<button data-v="${a}" class="${a === avatar ? 'sel' : ''}">${a}</button>`).join('')}</div>
       <div class="pick colors" id="pf-col">${AVATAR_COLORS.map((c) => `<button data-v="${c}" style="--c:${c}" class="${c === color ? 'sel' : ''}" aria-label="Farbe"></button>`).join('')}</div>
       <div class="row">
-        ${profiles.length || !isNew ? '<button class="btn" data-x>Abbrechen</button>' : ''}
+        ${profiles.length || !isNew ? '<button class="btn" data-x>Abbrechen</button>' : '<button class="btn" id="pf-load">📂 Spielstand laden</button>'}
         <button class="btn green" id="pf-ok">${isNew ? 'Los geht’s!' : 'Speichern'}</button>
       </div>
     </div>`);
@@ -97,6 +102,7 @@ function editProfile(p, selectAfter) {
   pickGroup('pf-av', (v) => (avatar = v));
   pickGroup('pf-col', (v) => (color = v));
   $('[data-x]', m)?.addEventListener('click', closeModal);
+  $('#pf-load', m)?.addEventListener('click', () => $('#load-file').click());
   $('#pf-ok', m).onclick = async () => {
     const name = $('#pf-name', m).value.trim().replace(/\s+/g, ' ');
     const err = $('#pf-err', m);
@@ -123,9 +129,10 @@ function confirmDelete(p) {
     </div>`);
   $('[data-x]', m).onclick = closeModal;
   $('#del-ok', m).onclick = async () => {
+    await P.autoBackup(`Vor dem Löschen von ${p.name}`, profiles);
     await P.remove(p.id);
     profiles = profiles.filter((x) => x.id !== p.id);
-    if (current?.id === p.id) current = null;
+    if (current?.id === p.id) { current = null; savedRound = null; }
     closeModal();
     renderProfiles();
     if (!current) show('profiles'); else openPage('manage');
@@ -149,7 +156,12 @@ function renderMenu() {
   $('#m-avatar').outerHTML = `<span class="avatar" id="m-avatar" style="--c:${esc(p.color)}">${esc(p.avatar)}</span>`;
   $('#m-name').textContent = p.name;
   $('#m-gems').textContent = p.progress.gems;
-  $('#m-best').textContent = p.progress.highscore ? `Dein Rekord: ${p.progress.highscore} Punkte` : 'Friss Kugeln und werde die längste Schlange!';
+  const sr = savedRound;
+  $('#btn-play').textContent = sr ? '▶ Weiterspielen' : '▶ Spielen';
+  $('#btn-new').hidden = !sr;
+  $('#m-best').textContent = sr
+    ? `Deine Runde ist gespeichert: Länge ${sr.player.g.length / 2} · ${sr.stats.score} Punkte`
+    : p.progress.highscore ? `Dein Rekord: ${p.progress.highscore} Punkte` : 'Friss Kugeln und werde die längste Schlange!';
   $('#tiles').innerHTML = TILES.map((t) => `
     <button class="tile" style="--c:${t.c}" data-tile="${t.id}">
       <span class="ic">${t.ic}</span><span>${t.t}</span>${t.soon ? `<span class="soon">${t.soon}</span>` : ''}
@@ -169,6 +181,7 @@ const PAGES = {
   worlds: { title: 'Welten', html: worldsHtml },
   rewards: { title: 'Belohnungen', html: rewardsHtml },
   achievements: { title: 'Erfolge', html: achievementsHtml },
+  backup: { title: 'Spielstände sichern', html: backupHtml, bind: bindBackup },
 };
 
 function openPage(id) {
@@ -201,10 +214,14 @@ function settingsHtml() {
     <p><b>Finger folgen:</b> Die Schlange schwimmt dorthin, wo dein Finger ist.</p>
     <p><b>⚡ Sprint:</b> Gedrückt halten, um schneller zu sein. Der gelbe Ring zeigt deine Energie.</p>
   </div>
-  <p class="note">Version ${VERSION} · Speicher: ${store.storageMode() === 'indexeddb' ? 'IndexedDB (dauerhaft)' : store.storageMode() === 'localstorage' ? 'lokaler Speicher' : 'nur vorübergehend – diese Vorschau erlaubt kein dauerhaftes Speichern'}</p>`;
+  <div class="panel"><h3>Spielstände</h3>
+    <p>Sichere deine Spielstände als Datei – zum Beispiel für ein neues iPad.</p>
+    <button class="btn blue" data-page="backup">💾 Spielstände sichern</button></div>
+  <p class="note">Version ${VERSION} · Speicher: ${store.storageMode() === 'indexeddb' ? 'IndexedDB' : store.storageMode() === 'localstorage' ? 'lokaler Speicher' : 'nur vorübergehend – diese Vorschau erlaubt kein dauerhaftes Speichern'}<span id="persist"></span></p>`;
 }
 
 function bindSettings() {
+  store.isPersisted().then((ok) => { const el = $('#persist'); if (el) el.textContent = ok ? ' · vor automatischem Löschen geschützt ✔' : ''; });
   $$('#page-body [data-k]').forEach((b) => b.onclick = () => {
     const k = b.dataset.k, raw = b.dataset.v;
     current.settings[k] = raw === 'true' ? true : raw === 'false' ? false : raw;
@@ -224,6 +241,9 @@ function manageHtml() {
     </div>`).join('')}</div>
     ${profiles.length < MAX_PROFILES ? '<div class="row" style="display:flex;justify-content:center;margin-top:16px"><button class="btn green" id="add-p">+ Neuer Spieler</button></div>' : ''}
   </div>
+  <div class="panel"><h3>Sichern & Wiederherstellen</h3>
+    <p>Spielstände als Datei sichern, auf ein anderes Gerät übertragen oder eine automatische Sicherung zurückholen.</p>
+    <button class="btn blue" data-page="backup">💾 Spielstände sichern</button></div>
   <p class="note">Jedes Kind hat ein eigenes Profil mit eigenem Spielstand. Profile werden nur auf diesem Gerät gespeichert.</p>`;
 }
 
@@ -327,58 +347,264 @@ function openModal(html) {
 }
 function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; }
 
-// ---------- Spielrunde ----------
-async function startGame() {
-  if (!current) return;
-  audio.unlock();
-  audio.enabled = current.settings.sound;
-  if (!gameModule) gameModule = await import('./game/game.js');
-  closeModal();
-  show('game');
-  const hud = $('#s-game .hud');
-  hud.classList.toggle('left-boost', current.settings.boostSide === 'left');
-  const pr = current.progress;
-  round = { finalized: false, prevBest: pr.highscore };
-  game = new gameModule.Game({
-    canvas: $('#game'),
-    hud: { score: $('#h-score'), length: $('#h-length'), gems: $('#h-gems'), board: $('#h-board'), mini: $('#h-mini'), boost: $('#btn-boost') },
-    profile: current,
-    skin: skinById(pr.selectedSkin),
-    world: worldById(pr.selectedWorld),
-    settings: current.settings,
-    audio,
-    onGem: () => { pr.gems++; },
-    onProgress: (st) => commitLive(st),
-    onEnd: (st) => { finishRound(st); showGameOver(st); },
-  });
-  game.start();
+// ---------- Spielstände sichern (Export / Import / automatische Sicherungen) ----------
+const fmtDate = (t) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function backupHtml() {
+  return `
+  <div class="panel"><h3>💾 Sichern (Export)</h3>
+    <p>Speichert Spielstände als kleine Datei. Auf dem iPad danach <b>„In Dateien sichern“</b> wählen
+       oder per AirDrop an ein anderes Gerät schicken.</p>
+    <div class="btn-row">
+      <button class="btn blue" id="ex-all">Alle Profile sichern</button>
+      ${profiles.map((p) => `<button class="btn" data-ex="${esc(p.id)}">${esc(p.avatar)} Nur ${esc(p.name)}</button>`).join('')}
+    </div></div>
+  <div class="panel"><h3>📂 Wiederherstellen (Import)</h3>
+    <p>Wähle eine Sicherungsdatei aus. Du siehst vorher genau, welche Profile übernommen werden.</p>
+    <div class="btn-row"><label class="btn green">Datei auswählen<input type="file" id="im-file" accept="application/json,.json,text/plain" hidden></label></div>
+    <details><summary>Sicherung als Text einfügen</summary>
+      <textarea id="im-text" rows="4" placeholder="Hier den Sicherungstext einfügen"></textarea>
+      <button class="btn" id="im-paste">Text importieren</button>
+    </details>
+    <p class="err" id="im-err"></p></div>
+  <div class="panel"><h3>🕒 Automatische Sicherungen</h3>
+    <p>Das Spiel sichert alle Profile einmal am Tag sowie vor dem Löschen und vor jedem Import.</p>
+    <div id="bk-list"><p>Wird geladen …</p></div></div>`;
 }
 
-// Zwischenspeichern während der Runde: Edelsteine und Rekorde gehen nie verloren.
-function commitLive(st) {
-  if (!current) return;
+function bindBackup() {
+  $('#ex-all').onclick = () => exportProfiles(profiles);
+  $$('[data-ex]').forEach((b) => b.onclick = () => exportProfiles(profiles.filter((p) => p.id === b.dataset.ex)));
+  const err = $('#im-err');
+  const readText = (text) => {
+    try { const data = P.parseBackup(text); err.textContent = ''; openImport(data.profiles, data.exportedAt ? `Sicherung vom ${fmtDate(data.exportedAt)}` : 'Sicherung'); }
+    catch (e) { err.textContent = e.message; }
+  };
+  $('#im-file').onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 5e6) { err.textContent = 'Die Datei ist zu groß für eine Sicherung.'; return; }
+    readText(await f.text());
+  };
+  $('#im-paste').onclick = () => readText($('#im-text').value);
+  P.listBackups().then((list) => {
+    const el = $('#bk-list');
+    if (!el) return;
+    el.innerHTML = list.length ? list.map((b, i) => `
+      <div class="prow"><div class="info"><b>${fmtDate(b.createdAt)}</b>
+        <small>${esc(b.reason)} · ${b.profiles.map((p) => esc(p.avatar) + ' ' + esc(p.name)).join(', ')}</small></div>
+        <button class="btn" data-bk="${i}">Ansehen</button></div>`).join('') : '<p>Noch keine automatische Sicherung vorhanden.</p>';
+    $$('[data-bk]', el).forEach((b) => b.onclick = () => {
+      const bk = list[+b.dataset.bk];
+      openImport(bk.profiles.map(P.normalize), `Automatische Sicherung vom ${fmtDate(bk.createdAt)}`);
+    });
+  });
+}
+
+function exportProfiles(list) {
+  if (!list.length) return;
+  const json = JSON.stringify(P.makeBackupFile(list));
+  const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+  const who = list.length === 1 ? list[0].name.replace(/[^\wäöüÄÖÜß-]+/g, '') || 'profil' : 'alle';
+  const fname = `snake-adventure-${who}-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  // iPad: Teilen-Menü (In Dateien sichern, AirDrop …); sonst normaler Download
+  let file = null;
+  try { file = new File([json], fname, { type: 'application/json' }); } catch { /* alter Browser */ }
+  if (file && navigator.canShare?.({ files: [file] })) {
+    navigator.share({ files: [file], title: 'Snake Adventure Spielstand' }).catch(() => {});
+  } else {
+    try {
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch { /* Download nicht möglich – Text-Kopie unten */ }
+  }
+  const m = openModal(`
+    <div class="dialog"><h3>Sicherung erstellt ✔</h3>
+      <p>${list.length === 1 ? `Profil <b>${esc(list[0].name)}</b>` : `${list.length} Profile`} · Datei <b>${esc(fname)}</b></p>
+      <p>Falls kein Speichern-Fenster erschienen ist, kannst du die Sicherung auch als Text kopieren
+         und z. B. in einer Notiz aufheben.</p>
+      <p class="err" id="cp-msg"></p>
+      <div class="row"><button class="btn" id="cp">📋 Als Text kopieren</button><button class="btn green" data-x>Fertig</button></div>
+    </div>`);
+  $('[data-x]', m).onclick = closeModal;
+  $('#cp', m).onclick = async () => {
+    try { await navigator.clipboard.writeText(json); $('#cp-msg', m).textContent = 'Kopiert!'; }
+    catch { $('#cp-msg', m).textContent = 'Kopieren wird hier leider nicht unterstützt.'; }
+  };
+}
+
+function uniqueName(name) {
+  const taken = (n) => profiles.some((p) => p.name.toLowerCase() === n.toLowerCase());
+  if (!taken(name)) return name;
+  for (let i = 2; i < 99; i++) { const n = `${name.slice(0, 11)} ${i}`; if (!taken(n)) return n; }
+  return name;
+}
+
+// Vorschau vor dem Import: pro Profil wählen, was passieren soll.
+function openImport(list, source) {
+  const choices = list.map((p) => {
+    const ex = profiles.find((x) => x.id === p.id);
+    return ex ? (p.updatedAt > ex.updatedAt ? 'replace' : 'skip') : 'add';
+  });
+  const render = () => list.map((p, i) => {
+    const ex = profiles.find((x) => x.id === p.id);
+    const opts = ex ? [['replace', 'Ersetzen'], ['copy', 'Als Kopie'], ['skip', 'Nicht']] : [['add', 'Übernehmen'], ['skip', 'Nicht']];
+    return `<div class="prow">${avatarHtml(p)}<div class="info"><b>${esc(p.name)}</b>
+      <small>💎 ${p.progress.gems} · Rekord ${p.progress.highscore} · Stand ${fmtDate(p.updatedAt)}</small>
+      ${ex ? `<small class="warn">Schon vorhanden – auf diesem iPad: 💎 ${ex.progress.gems} · Rekord ${ex.progress.highscore}</small>` : ''}</div>
+      <div class="seg">${opts.map(([v, t]) => `<button data-i="${i}" data-c="${v}" class="${choices[i] === v ? 'sel' : ''}">${t}</button>`).join('')}</div></div>`;
+  }).join('');
+  const m = openModal(`
+    <div class="dialog wide"><h3>Spielstände übernehmen</h3><p>${esc(source)}</p>
+      <div class="plist" id="im-rows">${render()}</div>
+      <p class="err" id="im-msg"></p>
+      <div class="row"><button class="btn" data-x>Abbrechen</button><button class="btn green" id="im-ok">Übernehmen</button></div>
+    </div>`);
+  const bind = () => $$('[data-c]', m).forEach((b) => b.onclick = () => {
+    choices[+b.dataset.i] = b.dataset.c; $('#im-rows', m).innerHTML = render(); bind();
+  });
+  bind();
+  $('[data-x]', m).onclick = closeModal;
+  $('#im-ok', m).onclick = async () => {
+    if (choices.every((c) => c === 'skip')) { $('#im-msg', m).textContent = 'Du hast nichts ausgewählt.'; return; }
+    $('#im-ok', m).disabled = true;
+    const res = await doImport(list, choices);
+    const mm = openModal(`<div class="dialog"><h3>Fertig ✔</h3>
+      <p>${res.added} übernommen · ${res.replaced} ersetzt${res.full ? ` · ${res.full} übersprungen (maximal ${MAX_PROFILES} Profile)` : ''}</p>
+      <div class="row"><button class="btn green" data-x>OK</button></div></div>`);
+    $('[data-x]', mm).onclick = () => { closeModal(); if (current) openPage('backup'); else { renderProfiles(); show('profiles'); } };
+  };
+}
+
+async function doImport(list, choices) {
+  const res = { added: 0, replaced: 0, full: 0 };
+  // Sicherheitskopie, bevor etwas überschrieben wird
+  if (profiles.length) await P.autoBackup('Vor dem Import', profiles);
+  for (let i = 0; i < list.length; i++) {
+    const c = choices[i];
+    if (c === 'skip') continue;
+    const p = P.normalize(list[i]);
+    if (c === 'replace') {
+      const idx = profiles.findIndex((x) => x.id === p.id);
+      if (idx < 0) continue;
+      profiles[idx] = p;
+      if (current?.id === p.id) { current = p; savedRound = null; }
+      await P.saveWithRound(p, null); // alte, unterbrochene Runde gehört nicht mehr dazu
+      res.replaced++;
+      continue;
+    }
+    if (profiles.length >= MAX_PROFILES) { res.full++; continue; }
+    if (c === 'copy' || profiles.some((x) => x.id === p.id)) { p.id = P.newId(); }
+    p.name = uniqueName(p.name);
+    profiles.push(p);
+    await P.save(p);
+    res.added++;
+  }
+  profiles.sort((a, b) => a.createdAt - b.createdAt);
+  return res;
+}
+
+// ---------- Spielrunde ----------
+async function startGame(resume = false) {
+  if (!current || starting) return;
+  starting = true;
+  try {
+    audio.unlock();
+    audio.enabled = current.settings.sound;
+    if (!gameModule) gameModule = await import('./game/game.js');
+    const pr = current.progress;
+    let snap = null;
+    if (resume && savedRound) snap = savedRound;
+    else if (savedRound) {
+      // Eine neue Runde ersetzt die gespeicherte: deren Ergebnis wird jetzt gutgeschrieben.
+      addRoundTotals(savedRound.stats);
+      await P.saveWithRound(current, null);
+    }
+    savedRound = null;
+    closeModal();
+    show('game');
+    $('#s-game .hud').classList.toggle('left-boost', current.settings.boostSide === 'left');
+    round = { finalized: false, prevBest: snap ? Math.min(+snap.prevBest || 0, pr.highscore) : pr.highscore };
+    game = new gameModule.Game({
+      canvas: $('#game'),
+      hud: { score: $('#h-score'), length: $('#h-length'), gems: $('#h-gems'), board: $('#h-board'), mini: $('#h-mini'), boost: $('#btn-boost') },
+      profile: current,
+      skin: skinById(pr.selectedSkin),
+      world: worldById(snap?.world || pr.selectedWorld),
+      settings: current.settings,
+      audio,
+      onGem: () => {
+        pr.gems++;
+        if (performance.now() - lastGemSave > 1500) { lastGemSave = performance.now(); saveLive(); }
+      },
+      onProgress: () => saveLive(),
+      onEnd: (st) => { finishRound(st); showGameOver(st); },
+    });
+    game.start(snap);
+    saveLive();
+  } finally {
+    starting = false;
+  }
+}
+
+// Rundenergebnis dem dauerhaften Fortschritt gutschreiben. Gibt den Rundenbonus zurück.
+function addRoundTotals(st) {
+  const pr = current.progress;
+  const bonus = Math.floor((+st.score || 0) / 50);
+  pr.gems += bonus;
+  pr.gamesPlayed++;
+  pr.totalFood += Math.round(+st.food || 0);
+  pr.totalKills += +st.kills || 0;
+  pr.playSeconds += Math.round(+st.seconds || 0);
+  pr.highscore = Math.max(pr.highscore, +st.score || 0);
+  pr.bestLength = Math.max(pr.bestLength, +st.maxLength || 0);
+  return bonus;
+}
+
+function bumpRecords(st) {
   const pr = current.progress;
   pr.highscore = Math.max(pr.highscore, st.score);
   pr.bestLength = Math.max(pr.bestLength, st.maxLength);
-  return P.save(current);
+}
+
+function liveSnapshot() {
+  const snap = game.snapshot();
+  if (snap) snap.prevBest = round.prevBest;
+  return snap;
+}
+
+// Zwischenspeichern: Profil + Rundenstand in einem Schritt.
+// Läuft alle 10 s, beim Einsammeln von Edelsteinen und sobald die App in den Hintergrund geht.
+function saveLive() {
+  if (!current) return;
+  if (!game || !round) return P.save(current);
+  if (round.finalized) return P.save(current);
+  if (game.over) { finishRound(game.stats); return; }
+  bumpRecords(game.stats);
+  return P.saveWithRound(current, liveSnapshot());
 }
 
 function finishRound(st) {
   if (!round || round.finalized) return;
   round.finalized = true;
-  const pr = current.progress;
-  round.bonus = Math.floor(st.score / 50);
-  pr.gems += round.bonus;
-  pr.gamesPlayed++;
-  pr.totalFood += st.food;
-  pr.totalKills += st.kills;
-  pr.playSeconds += Math.round(st.seconds);
+  round.bonus = addRoundTotals(st);
   round.newBest = st.score > round.prevBest && st.score > 0;
-  commitLive(st);
+  P.saveWithRound(current, null);
 }
 
+// Zurück ins Menü: Eine laufende Runde bleibt gespeichert und kann fortgesetzt werden.
 function leaveGame() {
-  if (game) { finishRound(game.stats); game.destroy(); game = null; }
+  if (game) {
+    if (!game.over && round && !round.finalized) {
+      bumpRecords(game.stats);
+      savedRound = liveSnapshot();
+      P.saveWithRound(current, savedRound);
+    } else finishRound(game.stats);
+    game.destroy(); game = null;
+  }
   closeModal();
   renderMenu();
   show('menu');
@@ -400,7 +626,7 @@ function showGameOver(st) {
       <div class="row"><button class="btn" id="go-menu">Menü</button><button class="btn green" id="go-again">▶ Nochmal</button></div>
     </div>`);
   if (round.newBest) audio.play('win');
-  $('#go-again', m).onclick = () => { game?.destroy(); game = null; startGame(); };
+  $('#go-again', m).onclick = () => { game?.destroy(); game = null; startGame(false); };
   $('#go-menu', m).onclick = leaveGame;
 }
 
@@ -411,16 +637,25 @@ function showPause() {
     <div class="dialog"><h3>Pause</h3><p>Punkte: <b>${game.stats.score}</b> · Länge: <b>${game.player.length}</b></p>
       <div class="row" style="flex-direction:column;align-items:stretch">
         <button class="btn green" id="pz-go">▶ Weiterspielen</button>
+        <button class="btn" id="pz-menu">Zum Menü <small>(Runde bleibt gespeichert)</small></button>
         <button class="btn" id="pz-new">↻ Neue Runde</button>
-        <button class="btn" id="pz-menu">Zum Menü</button>
       </div></div>`);
   $('#pz-go', m).onclick = () => { closeModal(); game.resume(); };
-  $('#pz-new', m).onclick = () => { finishRound(game.stats); game.destroy(); game = null; startGame(); };
+  $('#pz-new', m).onclick = () => { finishRound(game.stats); game.destroy(); game = null; startGame(false); };
   $('#pz-menu', m).onclick = leaveGame;
 }
 
 // ---------- Globale Ereignisse ----------
-$('#btn-play').onclick = startGame;
+$('#btn-play').onclick = () => startGame(!!savedRound);
+$('#btn-new').onclick = () => startGame(false);
+$('#btn-load').onclick = () => $('#load-file').click();
+$('#load-file').onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try { const d = P.parseBackup(await f.text()); openImport(d.profiles, 'Sicherungsdatei'); }
+  catch (err) { const m = openModal(`<div class="dialog"><h3>Hoppla</h3><p>${esc(err.message)}</p><div class="row"><button class="btn green" data-x>OK</button></div></div>`); $('[data-x]', m).onclick = closeModal; }
+};
 $('#btn-pause').onclick = showPause;
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
@@ -429,6 +664,10 @@ document.addEventListener('click', (e) => {
   if (go.dataset.go === 'profiles') { renderProfiles(current?.id); show('profiles'); }
   if (go.dataset.go === 'menu') { renderMenu(); show('menu'); }
 });
+document.addEventListener('click', (e) => {
+  const pg = e.target.closest('[data-page]');
+  if (pg && current) { audio.play('click'); openPage(pg.dataset.page); }
+});
 document.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
@@ -436,12 +675,11 @@ window.addEventListener('keydown', (e) => { if ((e.code === 'Escape' || e.code =
 
 // App geht in den Hintergrund (Home-Taste, Hülle zu): sofort pausieren und speichern
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && game) {
-    if (game.running && !game.over) showPause();
-    commitLive(game.stats);
-  } else if (document.hidden && current) P.save(current);
+  if (!document.hidden) return;
+  if (game && game.running && !game.over) showPause();
+  saveLive();
 });
-window.addEventListener('pagehide', () => { if (game) commitLive(game.stats); });
+window.addEventListener('pagehide', () => saveLive());
 
 boot().catch((e) => {
   console.error(e);

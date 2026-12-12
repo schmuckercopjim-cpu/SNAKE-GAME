@@ -46,6 +46,7 @@
     <div class="logo small" data-logo></div>
     <h1>Wer spielt?</h1>
     <div class="profile-grid" id="profile-list"></div>
+    <button class="btn ghost" id="btn-load">📂 Spielstand aus Datei laden</button>
   </section>
 
   <!-- Hauptmenü -->
@@ -60,6 +61,7 @@
       <div class="menu-hero">
         <div class="logo" data-logo></div>
         <button class="btn play" id="btn-play">▶ Spielen</button>
+        <button class="btn" id="btn-new" hidden>↻ Neue Runde starten</button>
         <p class="best" id="m-best"></p>
       </div>
       <nav class="tiles" id="tiles"></nav>
@@ -96,6 +98,7 @@
 </main>
 
 <div id="modal" class="modal" hidden></div>
+<input type="file" id="load-file" accept="application/json,.json,text/plain" hidden>
 
 <script type="module" src="js/main.js"></script>
 </body>

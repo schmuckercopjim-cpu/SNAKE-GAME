@@ -1,51 +1,120 @@
-// Spielerprofile: Anlegen, Laden, Speichern. Fortschritt, Einstellungen und Runde sind getrennt.
+// Spielerprofile: Anlegen, Prüfen, Laden, Speichern, Sichern.
+// Getrennt gespeichert: 1. dauerhafter Fortschritt (progress), 2. Einstellungen (settings),
+// 3. aktuelle Runde (eigener Speicherbereich "rounds", siehe storage.js).
 import * as store from './storage.js';
-import { DEFAULT_SETTINGS } from './config.js';
+import { DEFAULT_SETTINGS, AVATARS, AVATAR_COLORS, SKINS, WORLDS, VERSION } from './config.js';
 
-const SCHEMA = 1;
+const SCHEMA = 2;
+export const MAX_PROFILES = 8;
 
-export function newProfile(name, avatar, color) {
-  const now = Date.now();
-  return normalize({
-    id: 'p' + now.toString(36) + Math.random().toString(36).slice(2, 7),
-    name, avatar, color, createdAt: now,
-  });
+export function newId() {
+  return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
-// Ergänzt fehlende Felder – so laden auch Profile älterer Versionen problemlos.
+export function newProfile(name, avatar, color) {
+  return normalize({ id: newId(), name, avatar, color, createdAt: Date.now() });
+}
+
+const num = (v) => (Number.isFinite(+v) && +v >= 0 ? +v : 0);
+const str = (v, max) => (typeof v === 'string' ? v : '').trim().slice(0, max);
+
+// Prüft und vervollständigt ein Profil. Wird beim Laden UND beim Import benutzt,
+// damit auch alte oder beschädigte Daten das Spiel nie zum Absturz bringen.
 export function normalize(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const pr = p.progress && typeof p.progress === 'object' ? p.progress : {};
+  const skinIds = SKINS.map((s) => s.id);
+  const worldIds = WORLDS.filter((w) => w.available).map((w) => w.id);
+  const unlockedSkins = [...new Set(['classic', ...(Array.isArray(pr.unlockedSkins) ? pr.unlockedSkins : [])])].filter((id) => skinIds.includes(id));
+  const unlockedWorlds = [...new Set(['meadow', ...(Array.isArray(pr.unlockedWorlds) ? pr.unlockedWorlds : [])])].filter((id) => worldIds.includes(id));
+  const settings = { ...DEFAULT_SETTINGS };
+  if (p.settings && typeof p.settings === 'object') {
+    for (const k of Object.keys(DEFAULT_SETTINGS)) {
+      if (typeof p.settings[k] === typeof DEFAULT_SETTINGS[k]) settings[k] = p.settings[k];
+    }
+  }
   return {
     schema: SCHEMA,
-    id: p.id, name: p.name || 'Spieler', avatar: p.avatar || '🐸', color: p.color || '#69db7c',
-    createdAt: p.createdAt || Date.now(), updatedAt: p.updatedAt || Date.now(),
-    // 1. dauerhafter Fortschritt
+    id: typeof p.id === 'string' && /^[\w-]{1,40}$/.test(p.id) ? p.id : newId(),
+    name: str(p.name, 14) || 'Spieler',
+    avatar: AVATARS.includes(p.avatar) ? p.avatar : AVATARS[0],
+    color: AVATAR_COLORS.includes(p.color) ? p.color : AVATAR_COLORS[3],
+    createdAt: num(p.createdAt) || Date.now(),
+    updatedAt: num(p.updatedAt) || Date.now(),
     progress: {
-      gems: 0, highscore: 0, bestLength: 0, gamesPlayed: 0, totalFood: 0, totalKills: 0, playSeconds: 0,
-      selectedSkin: 'classic', unlockedSkins: ['classic'], selectedWorld: 'meadow', unlockedWorlds: ['meadow'],
-      achievements: {},
-      ...(p.progress || {}),
+      gems: Math.floor(num(pr.gems)),
+      highscore: Math.floor(num(pr.highscore)),
+      bestLength: Math.floor(num(pr.bestLength)),
+      gamesPlayed: Math.floor(num(pr.gamesPlayed)),
+      totalFood: Math.floor(num(pr.totalFood)),
+      totalKills: Math.floor(num(pr.totalKills)),
+      playSeconds: Math.floor(num(pr.playSeconds)),
+      unlockedSkins,
+      selectedSkin: unlockedSkins.includes(pr.selectedSkin) ? pr.selectedSkin : 'classic',
+      unlockedWorlds,
+      selectedWorld: unlockedWorlds.includes(pr.selectedWorld) ? pr.selectedWorld : 'meadow',
+      achievements: pr.achievements && typeof pr.achievements === 'object' && !Array.isArray(pr.achievements) ? pr.achievements : {},
     },
-    // 2. persönliche Einstellungen
-    settings: { ...DEFAULT_SETTINGS, ...(p.settings || {}) },
-    // 3. aktuelle Runde (Phase 2: Fortsetzen)
-    round: p.round || null,
+    settings,
   };
 }
 
 export async function loadAll() {
-  const list = (await store.getProfiles()).map(normalize);
+  const list = [];
+  for (const raw of await store.getProfiles()) {
+    try { list.push(normalize(raw)); } catch { /* defekten Datensatz überspringen, nicht abstürzen */ }
+  }
   return list.sort((a, b) => a.createdAt - b.createdAt);
 }
 
-// Speichern ist "serialisiert": Es läuft immer nur ein Schreibvorgang pro Profil.
+// Speichern ist "serialisiert": Pro Profil läuft immer nur ein Schreibvorgang,
+// und die Reihenfolge bleibt erhalten.
 const queues = new Map();
-export function save(p) {
-  const prev = queues.get(p.id) || Promise.resolve();
-  const next = prev.catch(() => {}).then(() => store.putProfile(p));
-  queues.set(p.id, next);
-  return next;
+function enqueue(id, fn) {
+  const next = (queues.get(id) || Promise.resolve()).catch(() => {}).then(fn);
+  queues.set(id, next);
+  return next.catch((e) => console.warn('Speichern fehlgeschlagen', e));
 }
+export const save = (p) => enqueue(p.id, () => store.putProfile(p));
+// round = Schnappschuss der laufenden Runde, oder null = Runde ist beendet
+export const saveWithRound = (p, round) => enqueue(p.id, () => store.putProfileAndRound(p, round));
+export const loadRound = (id) => store.getRound(id).catch(() => null);
 
-export const remove = (id) => store.deleteProfile(id);
+export const remove = (id) => enqueue(id, () => store.deleteProfile(id));
 export const getLastId = () => store.getMeta('lastProfile');
 export const setLastId = (id) => store.setMeta('lastProfile', id);
+
+// ---------- Sicherung / Export / Import ----------
+export function makeBackupFile(profiles) {
+  return {
+    app: 'snake-adventure', kind: 'backup', format: 1, version: VERSION,
+    exportedAt: new Date().toISOString(),
+    profiles: profiles.map((p) => JSON.parse(JSON.stringify(p))),
+  };
+}
+
+// Liest eine Sicherungsdatei. Wirft einen verständlichen Fehler, wenn sie nicht passt.
+export function parseBackup(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('Das ist keine gültige Sicherungsdatei.'); }
+  if (!data || data.app !== 'snake-adventure' || !Array.isArray(data.profiles)) {
+    throw new Error('Diese Datei ist keine Snake-Adventure-Sicherung.');
+  }
+  const profiles = data.profiles.slice(0, 50).map(normalize);
+  if (!profiles.length) throw new Error('In dieser Sicherung sind keine Profile.');
+  return { exportedAt: data.exportedAt, profiles };
+}
+
+export async function autoBackup(reason, profiles) {
+  try { await store.addBackup(reason, profiles); } catch (e) { console.warn('Sicherung fehlgeschlagen', e); }
+}
+export const listBackups = () => store.listBackups().catch(() => []);
+
+// Tägliche automatische Sicherung beim Start
+export async function dailyBackup(profiles) {
+  if (!profiles.length) return;
+  const last = (await store.getMeta('lastAutoBackup').catch(() => 0)) || 0;
+  if (Date.now() - last < 20 * 3600 * 1000) return;
+  await autoBackup('Tägliche Sicherung', profiles);
+  await store.setMeta('lastAutoBackup', Date.now()).catch(() => {});
+}

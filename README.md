@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 1 – spielbarer Prototyp (Version 0.1.0)**
+**Stand: Phase 2 – Speichern, Fortsetzen & Sichern (Version 0.2.0)**
 
 ---
 
@@ -29,6 +29,43 @@ Pause: ❚❚-Knopf oben rechts (oder `Esc`/`P`). Die Sprint-Energie (gelber Rin
 
 ---
 
+## Speichern, Fortsetzen und Sichern (Phase 2)
+
+**Automatisches Speichern** – ohne dass jemand etwas tun muss:
+* alle 10 Sekunden während der Runde,
+* beim Einsammeln eines Edelsteins,
+* sofort, wenn die App in den Hintergrund geht (Home-Taste, Hülle zu, App-Wechsel) – das Spiel pausiert dann auch,
+* am Ende jeder Runde.
+
+Profil und Rundenstand werden **in einem einzigen Schritt** gespeichert. Edelsteine und Spielstand passen
+dadurch immer zusammen, auch wenn das iPad mitten im Spiel ausgeht.
+
+**Runde fortsetzen:** Wurde eine Runde unterbrochen (oder über *Pause → Zum Menü* verlassen), zeigt das Menü
+**„▶ Weiterspielen“**. Die Schlange, alle Gegner und das Futter sind genau wie vorher; zum Wiedereinstieg
+gibt es 3 Sekunden Schutzschild. **„Neue Runde starten“** schließt die alte Runde ab und schreibt ihr Ergebnis gut.
+
+**Drei getrennte Speicherbereiche:**
+1. Dauerhafter Fortschritt (Edelsteine, Rekorde, Schlangen, Statistik)
+2. Persönliche Einstellungen (pro Kind)
+3. Aktuelle Runde (eigener Bereich, nur zum Fortsetzen)
+
+**Spielstände sichern** (*Profile verwalten* oder *Einstellungen → Spielstände sichern*):
+* **Export:** alle Profile oder ein einzelnes Profil als kleine `.json`-Datei. Auf dem iPad öffnet sich das
+  Teilen-Menü → *In Dateien sichern* oder AirDrop. Alternativ „Als Text kopieren“.
+* **Import:** Datei auswählen → Vorschau zeigt jedes Profil mit Edelsteinen und Rekord. Pro Profil wählbar:
+  *Übernehmen*, *Ersetzen*, *Als Kopie* oder *Nicht*. Neues iPad ohne Profile? Auf dem Startbildschirm
+  „📂 Spielstand laden“ antippen.
+* **Automatische Sicherungen:** einmal täglich, vor jedem Löschen eines Profils und vor jedem Import.
+  Die letzten 8 werden aufbewahrt und lassen sich profilweise zurückholen – z. B. wenn aus Versehen ein
+  Profil gelöscht wurde.
+* Kaputte oder fremde Dateien werden erkannt und abgelehnt; alle Daten werden beim Laden geprüft.
+
+> **Wichtig für das iPad:** Safari kann Daten von *Webseiten* löschen, die 7 Tage lang nicht geöffnet wurden.
+> Für Apps, die über **„Zum Home-Bildschirm“** installiert wurden, gilt das nicht. Deshalb das Spiel nach
+> Phase 6 unbedingt über das Home-Bildschirm-Symbol starten – und ab und zu eine Sicherung exportieren.
+
+---
+
 ## Projektstruktur
 
 ```
@@ -38,8 +75,8 @@ snake-adventure/
 ├── js/
 │   ├── main.js         Start, Profilauswahl, Menüs, Runden & Speichern
 │   ├── config.js       Spielwerte, Schlangen-Skins, Welten, Avatare
-│   ├── storage.js      IndexedDB (Fallback: localStorage)
-│   ├── profiles.js     Spielerprofile (Fortschritt / Einstellungen / Runde getrennt)
+│   ├── storage.js      IndexedDB: Profile, Runden, Sicherungen (Fallback: localStorage)
+│   ├── profiles.js     Profile prüfen/speichern, Export/Import, automatische Sicherungen
 │   ├── audio.js        Soundeffekte per Web Audio (keine Dateien nötig)
 │   └── game/
 │       ├── game.js     Spielschleife, Kollisionen, Kamera, Zeichnen
@@ -83,6 +120,14 @@ python3 -m http.server 8080
 - [x] Seite neu laden → Profile, Edelsteine und Rekorde sind noch da
 - [x] App in den Hintergrund → Spiel pausiert automatisch und speichert
 
+### Testliste Phase 2
+- [x] Alte Phase-1-Daten werden beim Update übernommen (Datenbank-Upgrade)
+- [x] Browser mitten in der Runde hart beendet → nach Neustart „Weiterspielen“, Länge/Punkte/Edelsteine stimmen
+- [x] Pause → Zum Menü → Weiterspielen; „Neue Runde“ zählt die alte Runde in der Statistik
+- [x] Export → Profil löschen → Import aus Datei → Profil ist wieder da
+- [x] Falsche Datei wird mit verständlicher Meldung abgelehnt
+- [x] Automatische Sicherungen (täglich, vor dem Löschen) erscheinen in der Liste
+
 ---
 
 ## Installation als App (ab Phase 6 vollständig)
@@ -110,7 +155,7 @@ ohne Internet sofort startet.
 | Phase | Inhalt | Status |
 |---|---|---|
 | 1 | Menü, Profile, Schlange, Futter, Wachstum, Punkte, KI-Gegner, Touch, erste Welt | ✅ fertig |
-| 2 | Spielstand fortsetzen, Backup/Export/Import, Speicher-Härtung | ⏳ |
+| 2 | Spielstand fortsetzen, Backup/Export/Import, Speicher-Härtung | ✅ fertig |
 | 3 | Edelstein-Shop, Skins freischalten | ⏳ |
 | 4 | Welten: Halloween, Weihnachten, Ostern | ⏳ |
 | 5 | Power-ups, Erfolge, Herausforderungen, tägliche Ziele | ⏳ |
