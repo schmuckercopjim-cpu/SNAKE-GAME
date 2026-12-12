@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Snake Adventure</title>
+<meta name="claude:search" content="Snake Adventure ist ein farbenfrohes, kinderfreundliches Schlangenspiel für Touchscreens. Man steuert eine Schlange über eine Blumenwiese, frisst leuchtende Futterkugeln, sammelt Edelsteine und tritt gegen computergesteuerte Schlangen an – die längere Schlange gewinnt. Mit Spielerprofilen für mehrere Kinder, Rangliste, Minikarte und Sprint-Knopf, ähnlich wie Snake- und Slither-Spiele.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snake Adventure">
+<meta name="theme-color" content="#2bb7f0">
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Startbildschirm: sofort sichtbar, ohne auf JavaScript zu warten -->
+<div id="splash">
+  <div class="logo" id="logo-src">
+    <svg viewBox="0 0 320 170" role="img" aria-label="Snake Adventure">
+      <defs>
+        <linearGradient id="lg-body" x1="0" x2="1">
+          <stop offset="0" stop-color="#3cbf57"/><stop offset="1" stop-color="#8af06a"/>
+        </linearGradient>
+        <linearGradient id="lg-text" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff36b"/><stop offset="1" stop-color="#ffb21e"/>
+        </linearGradient>
+      </defs>
+      <path d="M30 62 C 70 10, 110 110, 160 58 S 250 20, 278 50" fill="none" stroke="#1f7a33" stroke-width="30" stroke-linecap="round"/>
+      <path d="M30 62 C 70 10, 110 110, 160 58 S 250 20, 278 50" fill="none" stroke="url(#lg-body)" stroke-width="22" stroke-linecap="round"/>
+      <path d="M30 62 C 70 10, 110 110, 160 58 S 250 20, 278 50" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="5" stroke-dasharray="2 16" stroke-linecap="round"/>
+      <circle cx="284" cy="50" r="22" fill="#62e36e" stroke="#1f7a33" stroke-width="4"/>
+      <circle cx="290" cy="40" r="7" fill="#fff"/><circle cx="292" cy="41" r="3.5" fill="#1d1d2b"/>
+      <circle cx="292" cy="58" r="7" fill="#fff"/><circle cx="294" cy="58" r="3.5" fill="#1d1d2b"/>
+      <path d="M305 49 l12 0 l5 -5 M317 49 l5 5" stroke="#ff4d6d" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <text x="160" y="128" text-anchor="middle" font-size="54" font-weight="900" fill="url(#lg-text)" stroke="#7a3d00" stroke-width="7" paint-order="stroke" font-family="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif">SNAKE</text>
+      <text x="160" y="160" text-anchor="middle" font-size="24" font-weight="900" fill="#fff" stroke="#155f8f" stroke-width="6" paint-order="stroke" letter-spacing="3" font-family="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif">ADVENTURE</text>
+    </svg>
+  </div>
+</div>
+
+<main id="app">
+  <!-- Wer spielt? -->
+  <section class="screen" id="s-profiles">
+    <div class="logo small" data-logo></div>
+    <h1>Wer spielt?</h1>
+    <div class="profile-grid" id="profile-list"></div>
+  </section>
+
+  <!-- Hauptmenü -->
+  <section class="screen" id="s-menu">
+    <header class="topbar">
+      <button class="who" data-go="profiles" aria-label="Spieler wechseln">
+        <span class="avatar" id="m-avatar"></span><span id="m-name"></span>
+      </button>
+      <div class="gems-pill"><span>💎</span><b id="m-gems">0</b></div>
+    </header>
+    <div class="menu-body">
+      <div class="menu-hero">
+        <div class="logo" data-logo></div>
+        <button class="btn play" id="btn-play">▶ Spielen</button>
+        <p class="best" id="m-best"></p>
+      </div>
+      <nav class="tiles" id="tiles"></nav>
+    </div>
+  </section>
+
+  <!-- Unterseiten (Einstellungen, Shop, ...) -->
+  <section class="screen" id="s-page">
+    <header class="topbar">
+      <button class="btn back" data-go="menu">‹ Zurück</button>
+      <h2 id="page-title"></h2>
+      <div class="gems-pill"><span>💎</span><b id="p-gems">0</b></div>
+    </header>
+    <div class="page-body" id="page-body"></div>
+  </section>
+
+  <!-- Spiel -->
+  <section class="screen" id="s-game">
+    <canvas id="game"></canvas>
+    <div class="hud">
+      <div class="hud-stats">
+        <div><small>Punkte</small><b id="h-score">0</b></div>
+        <div><small>Länge</small><b id="h-length">0</b></div>
+        <div><small>💎</small><b id="h-gems">0</b></div>
+      </div>
+      <div class="hud-right">
+        <button class="pause" id="btn-pause" aria-label="Pause">❚❚</button>
+        <ol class="board" id="h-board"></ol>
+      </div>
+      <canvas class="mini" id="h-mini" width="240" height="240"></canvas>
+      <button class="boost" id="btn-boost" aria-label="Sprinten"><span>⚡</span></button>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
