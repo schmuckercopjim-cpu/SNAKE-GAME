@@ -76,6 +76,8 @@ h2 { margin: 0; font-size: clamp(24px, 3.5vw, 34px); color: #fff; text-shadow: 0
 .who .nm { display: flex; flex-direction: column; line-height: 1.05; overflow: hidden; text-align: left; }
 .who .nm > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who .lvl { font-size: 13px; color: #e08a00; }
+.install-chip { margin-left: auto; background: #fff; }
+.install-chip + .gems-pill { margin-left: 0; }
 .gems-pill { margin-left: auto; display: flex; align-items: center; gap: 6px; background: #1d3a5c; color: #fff; padding: 8px 18px; border-radius: 30px; font-size: 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .2); }
 .menu-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; align-items: center; padding-top: 10px; min-height: 0; }
 .menu-hero { display: flex; flex-direction: column; align-items: center; gap: 18px; }
@@ -318,3 +320,14 @@ textarea { width: 100%; font: 15px/1.3 ui-monospace, monospace; border: 3px soli
 .tag.lock { background: #e3ebf2; color: #4a6680; white-space: normal; text-align: center; }
 .tag.soon2 { background: #ffe9f0; color: #b0305a; white-space: normal; text-align: center; }
 .world-group { margin: 6px 4px 10px; font-size: 20px; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .2); }
+
+/* ---------- App (Phase 6) ---------- */
+.upd { position: fixed; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%); z-index: 50;
+  background: linear-gradient(#ffcf3f, #ff9f1c); color: #5a3200; font-weight: 900; font-size: 18px; padding: 12px 22px;
+  border-radius: 24px; box-shadow: 0 5px 0 #c77700, 0 8px 20px rgba(0, 0, 0, .2); animation: pop .4s both; white-space: nowrap; }
+.upd[hidden] { display: none; }
+.steps { counter-reset: st; display: flex; flex-direction: column; gap: 10px; }
+.steps > div { counter-increment: st; display: flex; gap: 12px; align-items: flex-start; background: #f1f6fa; border-radius: 18px; padding: 12px 14px; }
+.steps > div::before { content: counter(st); flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 900; display: grid; place-items: center; }
+.steps p { margin: 0; }
+.share-ic { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: #fff; border: 2px solid #3a86ff; color: #3a86ff; font-weight: 900; vertical-align: middle; }

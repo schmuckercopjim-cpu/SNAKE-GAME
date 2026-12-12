@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 5+ – Level, neue Welten, LKW-Schlange & sanftere Zusammenstöße (Version 0.6.0)**
+**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.7.0)**
 
 ▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
 
@@ -207,6 +207,8 @@ gibt es 3 Sekunden Schutzschild. **„Neue Runde starten“** schließt die alte
 ```
 snake-adventure/
 ├── index.html          Startseite mit sofort sichtbarem Logo
+├── manifest.webmanifest App-Name, Symbole, Vollbild
+├── sw.js               Service Worker: Offline-Cache und sichere Updates
 ├── css/style.css       Gesamtes Design (Menüs, HUD, Dialoge)
 ├── js/
 │   ├── main.js         Start, Profilauswahl, Menüs, Runden & Speichern
@@ -223,7 +225,7 @@ snake-adventure/
 │       ├── input.js    Touch-Joystick, Maus, Tastatur
 │       ├── skinfx.js   Skin-Aussehen: Effekte, Accessoires, Spuren, Shop-Vorschau
 │       └── sprites.js  Vorgerenderte Grafiken: Kugeln, Edelsteine, Deko & Böden aller Welten
-└── assets/             (für spätere Icons, Sounds, Grafiken)
+└── assets/icons/       App-Symbol (icon.svg + PNGs), iPad-Startbilder
 ```
 
 Keine externen Bibliotheken, kein Build-Schritt. Alle Grafiken entstehen per Canvas/SVG im Code.
@@ -258,6 +260,15 @@ python3 -m http.server 8080
 - [x] Größere Schlange rammen → Runde endet, Ergebnisfenster
 - [x] Seite neu laden → Profile, Edelsteine und Rekorde sind noch da
 - [x] App in den Hintergrund → Spiel pausiert automatisch und speichert
+
+### Testliste Phase 6
+- [x] Alle Spieldateien stehen in der Cache-Liste (automatisch geprüft)
+- [x] Service Worker speichert 24 Dateien; Manifest wird gefunden
+- [x] Ohne Internet: Seite neu laden, Profil wählen, Runde spielen
+- [x] Update während einer Runde: kein Neustart, kein Hinweis; im Menü erscheint „Neue Version“
+- [x] Nach dem Update: neuer Cache, alter gelöscht, unterbrochene Runde lässt sich fortsetzen
+- [x] Erster Besuch: kein unerwartetes Neuladen, während der Name eingetippt wird
+- [x] Alle bisherigen Tests (Speichern, Absturz, Import/Export, Shop, Level, zu zweit) weiterhin grün
 
 ### Testliste Version 0.6
 - [x] Neues Profil: nur Blumenwiese (+ Weihnachten im Dezember) spielbar, Rest gesperrt mit Hinweis
@@ -301,16 +312,29 @@ python3 -m http.server 8080
 
 ---
 
-## Installation als App (ab Phase 6 vollständig)
+## Installation als App (Phase 6)
 
-1. Spiel-Adresse (HTTPS) in **Safari** öffnen – einmalig mit Internet.
-2. Unten bzw. oben auf das **Teilen-Symbol** (Quadrat mit Pfeil) tippen.
-3. **„Zum Home-Bildschirm“** wählen, Namen bestätigen, **Hinzufügen**.
-4. Ab jetzt das Snake-Adventure-Symbol auf dem Home-Bildschirm antippen – das Spiel öffnet sich
-   bildschirmfüllend ohne Safari-Leiste.
+Im Spiel gibt es dafür oben im Menü den Knopf **„📲 Als App installieren“** mit Schritt-für-Schritt-Anleitung.
 
-Ab Phase 6 werden alle Dateien per Service Worker gespeichert, sodass das Spiel danach
-ohne Internet sofort startet.
+1. **Spielstände mitnehmen:** Die App auf dem Home-Bildschirm hat (wie bei Apple üblich) einen **eigenen Speicher**,
+   getrennt von Safari. Darum zuerst in Safari: Menü → „📲 Als App installieren“ → **„💾 Spielstände für die App sichern“**
+   → „In Dateien sichern“.
+2. In **Safari** oben rechts auf **Teilen** (Quadrat mit Pfeil nach oben) tippen.
+3. **„Zum Home-Bildschirm“** wählen → **Hinzufügen**.
+4. Das neue 🐍-Symbol öffnen → **„📂 Spielstand laden“** → die gesicherte Datei wählen. Fertig.
+
+**Was die App kann:**
+* **Offline:** Beim ersten Öffnen werden alle Spieldateien (ca. 1 MB) auf dem iPad gespeichert.
+  Danach startet das Spiel ohne Internet, z. B. im Auto oder im Flugmodus.
+* **Schnellstart:** Alles kommt direkt aus dem iPad-Speicher, auf dem iPad 6 mit eigenem Startbild.
+* **Sichere Updates:** Gibt es eine neue Version, lädt sie im Hintergrund (nur mit Internet). Sie wird **nie mitten
+  in einer Runde** aktiv, sondern beim nächsten App-Start oder über den gelben Knopf
+  „✨ Neue Version ist da“. Vorher wird gespeichert, Spielstände und unterbrochene Runden bleiben erhalten.
+* **Kein automatisches Löschen:** Safari löscht Daten von Webseiten nach 7 Tagen ohne Besuch, bei Apps
+  auf dem Home-Bildschirm nicht. Trotzdem ab und zu eine Sicherung exportieren (z. B. in iCloud Drive).
+
+**Für Entwickler:** Bei jeder Änderung `VERSION` in `sw.js` **und** in `js/config.js` erhöhen und neue Dateien in
+die Liste `FILES` in `sw.js` eintragen. Sonst bekommen installierte Apps das Update nicht.
 
 ---
 
@@ -331,4 +355,4 @@ ohne Internet sofort startet.
 | 4 | Welten: Halloween, Weihnachten, Ostern | ✅ fertig |
 | 5 | Power-ups, Erfolge, tägliche Ziele, Belohnungs-Schlangen, Schwierigkeitsgrade, Zwei-Spieler-Modus | ✅ fertig |
 | 5+ | Level, Strand & Dschungel, Feiertags-Welten nach Jahreszeit, LKW-Schlange, sanftere Zusammenstöße | ✅ fertig |
-| 6 | PWA, Service Worker, Offline-Schnellstart, App-Icon | ⏳ |
+| 6 | PWA, Service Worker, Offline-Schnellstart, App-Icon, sichere Updates | ✅ fertig |

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- App-Symbol: freundliche grüne Schlange mit Edelstein. Ränder bleiben frei (sicher für runde Masken). -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fd0ff"/><stop offset="1" stop-color="#2aa3e6"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#36b852"/><stop offset="1" stop-color="#8af06a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <ellipse cx="150" cy="560" rx="330" ry="170" fill="#55cf4e"/>
+  <ellipse cx="430" cy="590" rx="260" ry="160" fill="#3fb845"/>
+  <path d="M112 392 C 70 300, 210 280, 256 330 S 400 360, 392 270 S 290 200, 330 150" fill="none" stroke="#1f7a33" stroke-width="84" stroke-linecap="round"/>
+  <path d="M112 392 C 70 300, 210 280, 256 330 S 400 360, 392 270 S 290 200, 330 150" fill="none" stroke="url(#body)" stroke-width="64" stroke-linecap="round"/>
+  <path d="M112 392 C 70 300, 210 280, 256 330 S 400 360, 392 270 S 290 200, 330 150" fill="none" stroke="#c9ffb0" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 30"/>
+  <circle cx="338" cy="140" r="60" fill="#1f7a33"/>
+  <circle cx="338" cy="140" r="51" fill="#6fe05f"/>
+  <circle cx="314" cy="124" r="17" fill="#fff"/><circle cx="360" cy="118" r="17" fill="#fff"/>
+  <circle cx="318" cy="126" r="8" fill="#1d1d2b"/><circle cx="364" cy="120" r="8" fill="#1d1d2b"/>
+  <circle cx="315" cy="122" r="3" fill="#fff"/><circle cx="361" cy="116" r="3" fill="#fff"/>
+  <circle cx="306" cy="158" r="9" fill="#ff8fb0" opacity=".7"/><circle cx="374" cy="150" r="9" fill="#ff8fb0" opacity=".7"/>
+  <path d="M326 168 Q 340 180 354 166" fill="none" stroke="#1f5e2a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M388 112 L 420 98 M 420 98 l 12 -10 M 420 98 l 14 4" fill="none" stroke="#ff4d6d" stroke-width="7" stroke-linecap="round"/>
+  <g transform="translate(176 166)">
+    <path d="M-34 -8 L -18 -30 L 18 -30 L 34 -8 L 0 34 Z" fill="#36c6f4" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M-34 -8 L 34 -8 M -18 -30 L -8 -8 L 0 34 L 8 -8 L 18 -30" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" opacity=".8"/>
+  </g>
+</svg>

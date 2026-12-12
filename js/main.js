@@ -25,6 +25,10 @@ let savedRound = null;   // gespeicherte, unterbrochene Runde des aktuellen Prof
 let gameModule = null;
 let starting = false;
 let lastGemSave = 0;
+let swReg = null;          // Service Worker (Offline-Modus)
+let updateReady = false;   // neue Version geladen und bereit
+let updating = 0;         // 1 = Update angefordert, 2 = lädt neu
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
 // ---------- Start ----------
 async function boot() {
@@ -38,6 +42,7 @@ async function boot() {
   show('profiles');
   // Spielmodul schon im Hintergrund vorladen
   import('./game/game.js').then((m) => (gameModule = m)).catch(() => {});
+  setupSW();
   const wait = Math.max(0, 450 - (performance.now() - t0));
   setTimeout(() => {
     $('#splash').classList.add('out');
@@ -53,6 +58,8 @@ function cloneLogos() {
 
 function show(name) {
   $$('.screen').forEach((s) => s.classList.toggle('on', s.id === 's-' + name));
+  $('#upd').hidden = !updateReady || name === 'game';
+  $('#btn-install').hidden = standalone;
 }
 
 // ---------- Profilauswahl ----------
@@ -215,6 +222,7 @@ const PAGES = {
   rewards: { title: 'Belohnungen', html: rewardsHtml },
   achievements: { title: 'Erfolge', html: achievementsHtml, bind: drawPreviews },
   backup: { title: 'Spielstände sichern', html: backupHtml, bind: bindBackup },
+  install: { title: 'Als App installieren', html: installHtml, bind: bindInstall },
 };
 
 function openPage(id) {
@@ -249,6 +257,10 @@ function settingsHtml() {
     <p><b>⚡ Sprint:</b> Gedrückt halten, um schneller zu sein. Der gelbe Ring zeigt deine Energie.</p>
     <p><b>Zu zweit:</b> Jeder steuert auf seiner Bildschirmhälfte. Mit Tastatur: Spieler 1 W A S D + Leertaste, Spieler 2 Pfeiltasten + Enter.</p>
   </div>
+  <div class="panel"><h3>📲 App</h3>
+    <p>${standalone ? 'Du spielst als App vom Home-Bildschirm – sie startet schnell und funktioniert auch ohne Internet. ✔' : 'Installiere das Spiel auf dem Home-Bildschirm: Dann startet es wie eine richtige App und läuft auch ohne Internet.'}</p>
+    <div class="btn-row"><button class="btn blue" data-page="install">📲 ${standalone ? 'Infos zur App' : 'So geht’s'}</button>
+    ${updateReady ? '<button class="btn" id="set-upd">✨ Neue Version installieren</button>' : ''}</div></div>
   <div class="panel"><h3>Spielstände</h3>
     <p>Sichere deine Spielstände als Datei – zum Beispiel für ein neues iPad.</p>
     <button class="btn blue" data-page="backup">💾 Spielstände sichern</button></div>
@@ -256,6 +268,7 @@ function settingsHtml() {
 }
 
 function bindSettings() {
+  $('#set-upd')?.addEventListener('click', applyUpdate);
   store.isPersisted().then((ok) => { const el = $('#persist'); if (el) el.textContent = ok ? ' · vor automatischem Löschen geschützt ✔' : ''; });
   $$('#page-body [data-k]').forEach((b) => b.onclick = () => {
     const k = b.dataset.k, raw = b.dataset.v;
@@ -962,6 +975,67 @@ function showPause() {
   $('#pz-new', m).onclick = () => { finishRound(); again(); };
   $('#pz-menu', m).onclick = leaveGame;
 }
+
+// ---------- App: Offline-Modus, Updates, Installation (Phase 6) ----------
+function installHtml() {
+  if (standalone) {
+    return `<div class="panel"><h3>✔ Du spielst als App</h3>
+      <p>Snake Adventure ist auf deinem Home-Bildschirm installiert. Das Spiel ist komplett auf dem iPad gespeichert
+         und funktioniert auch im Flugmodus oder ohne WLAN.</p>
+      <p>Neue Versionen werden automatisch im Hintergrund geladen, wenn Internet da ist. Sie werden beim nächsten
+         Start aktiv – oder sofort über den gelben Knopf „Neue Version“. Spielstände bleiben dabei erhalten.</p></div>
+    <div class="panel"><h3>💾 Tipp</h3><p>Sichere ab und zu eure Spielstände als Datei (z. B. in iCloud Drive).
+      Dann ist nichts verloren, falls das iPad einmal neu eingerichtet wird.</p>
+      <button class="btn blue" data-page="backup">💾 Spielstände sichern</button></div>`;
+  }
+  return `<div class="panel"><h3>📲 So kommt das Spiel auf den Home-Bildschirm</h3>
+    <p>Danach startet es wie eine richtige App: ohne Adressleiste, schneller und auch ohne Internet.</p>
+    <div class="steps">
+      <div><p><b>Erst die Spielstände mitnehmen:</b> Die App auf dem Home-Bildschirm hat ihren <b>eigenen Speicher</b>.
+        Tippe hier auf den Knopf und wähle <b>„In Dateien sichern“</b>.<br><br>
+        <button class="btn green" id="in-export">💾 Spielstände für die App sichern</button></p></div>
+      <div><p>In Safari oben rechts auf <span class="share-ic">⬆︎</span> <b>Teilen</b> tippen.</p></div>
+      <div><p>Nach unten scrollen und <b>„Zum Home-Bildschirm“</b> wählen, dann <b>„Hinzufügen“</b>.</p></div>
+      <div><p>Das neue Symbol 🐍 auf dem Home-Bildschirm öffnen. Beim ersten Start <b>„📂 Spielstand laden“</b> tippen und die
+        gesicherte Datei auswählen – fertig!</p></div>
+    </div></div>
+  <div class="panel"><h3>Warum als App?</h3>
+    <p>• Startet sofort, auch ohne Internet (Auto, Urlaub, Flugmodus)</p>
+    <p>• Mehr Platz zum Spielen – keine Adressleiste</p>
+    <p>• Safari löscht Daten von Webseiten, die man 7 Tage nicht öffnet. Bei Apps auf dem Home-Bildschirm passiert das nicht.</p></div>`;
+}
+function bindInstall() { $('#in-export')?.addEventListener('click', () => exportProfiles(profiles)); }
+
+async function setupSW() {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  try { swReg = await navigator.serviceWorker.register('./sw.js'); }
+  catch (e) { console.warn('Offline-Modus hier nicht verfügbar:', e.message); return; }
+  const ready = () => {
+    if (!navigator.serviceWorker.controller) return; // allererste Installation: nichts zu aktualisieren
+    updateReady = true;
+    // Gleich beim Start (noch keine Runde begonnen): neue Version sofort aktivieren – einmal pro Sitzung
+    if (!game && !round && !sessionStorage.getItem('sa-updated')) { sessionStorage.setItem('sa-updated', '1'); applyUpdate(); return; }
+    if (!$('#s-game').classList.contains('on')) $('#upd').hidden = false;
+  };
+  if (swReg.waiting) ready();
+  swReg.addEventListener('updatefound', () => {
+    const nw = swReg.installing;
+    nw?.addEventListener('statechange', () => { if (nw.state === 'installed') ready(); });
+  });
+  // Nur neu laden, wenn wir selbst das Update ausgelöst haben (nicht bei der allerersten Installation)
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating === 1) { updating = 2; location.reload(); } });
+}
+
+// Neue Version aktivieren: erst speichern, dann neu laden. Mitten in einer Runde wird das nie automatisch gemacht.
+async function applyUpdate() {
+  if (!swReg?.waiting) return;
+  try { if (game && round && !round.finalized) leaveGame(); await saveLive(); } catch { /* weiter */ }
+  updating = 1;
+  swReg.waiting.postMessage('SKIP_WAITING');
+}
+
+$('#upd').onclick = applyUpdate;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) swReg?.update().catch(() => {}); });
 
 // ---------- Globale Ereignisse ----------
 $('#btn-play').onclick = () => startGame(!!savedRound);
