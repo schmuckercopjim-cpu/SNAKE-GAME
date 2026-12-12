@@ -4,7 +4,7 @@ import * as store from './storage.js';
 import * as P from './profiles.js';
 import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, skinById, worldById, VERSION } from './config.js';
 import { Audio } from './audio.js';
-import { ball } from './game/sprites.js';
+import { drawPreview } from './game/skinfx.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -143,7 +143,7 @@ function confirmDelete(p) {
 const TILES = [
   { id: 'profiles', ic: '👥', t: 'Spieler wechseln', c: '#3a86ff' },
   { id: 'manage', ic: '🛠️', t: 'Profile verwalten', c: '#14b8a6' },
-  { id: 'shop', ic: '🛒', t: 'Schlangen-Shop', c: '#ff9f1c', soon: 'Phase 3' },
+  { id: 'shop', ic: '🛒', t: 'Schlangen-Shop', c: '#ff9f1c' },
   { id: 'mysnakes', ic: '🐍', t: 'Meine Schlangen', c: '#2fb84f' },
   { id: 'worlds', ic: '🌍', t: 'Welten', c: '#8e6cff', soon: 'mehr bald' },
   { id: 'rewards', ic: '🎁', t: 'Belohnungen', c: '#f0569e' },
@@ -176,7 +176,7 @@ function renderMenu() {
 const PAGES = {
   settings: { title: 'Einstellungen', html: settingsHtml, bind: bindSettings },
   manage: { title: 'Profile verwalten', html: manageHtml, bind: bindManage },
-  shop: { title: 'Schlangen-Shop', html: shopHtml },
+  shop: { title: 'Schlangen-Shop', html: shopHtml, bind: bindShop },
   mysnakes: { title: 'Meine Schlangen', html: mySnakesHtml, bind: bindMySnakes },
   worlds: { title: 'Welten', html: worldsHtml },
   rewards: { title: 'Belohnungen', html: rewardsHtml },
@@ -257,26 +257,86 @@ function snakeCard(s, extra, cls = '') {
   return `<div class="scard ${cls}" data-skin-card="${s.id}"><canvas width="300" height="150" data-skin="${s.id}"></canvas><b>${esc(s.name)}</b>${extra}</div>`;
 }
 
-function shopHtml() {
+function shopCard(s) {
   const pr = current.progress;
-  return `<p class="note">Der Shop öffnet in Phase 3. Sammle schon jetzt Edelsteine – sie bleiben in deinem Profil gespeichert!</p>
-  <div class="cards">${SKINS.map((s) => snakeCard(s,
-    pr.unlockedSkins.includes(s.id) ? '<span class="tag ok">Freigeschaltet</span>' : `<span class="tag">💎 ${s.price}</span>`,
-    pr.unlockedSkins.includes(s.id) ? '' : 'locked')).join('')}</div>`;
+  const owned = pr.unlockedSkins.includes(s.id), sel = pr.selectedSkin === s.id;
+  let action;
+  if (sel) action = '<span class="tag ok">✔ Ausgewählt</span>';
+  else if (owned) action = `<button class="btn small green" data-use="${s.id}">Benutzen</button>`;
+  else if (pr.gems >= s.price) action = `<button class="btn small buy" data-buy="${s.id}">💎 ${s.price} · Kaufen</button>`;
+  else {
+    const pct = Math.floor((pr.gems / s.price) * 100);
+    action = `<div class="need"><div class="bar"><i style="width:${pct}%"></i><span>💎 ${pr.gems} / ${s.price}</span></div><small>Noch ${s.price - pr.gems} Edelsteine</small></div>`;
+  }
+  return `<div class="scard ${owned ? '' : 'locked'} ${sel ? 'sel' : ''}">
+    <canvas width="300" height="150" data-skin="${s.id}"></canvas>
+    <b>${esc(s.name)}</b><small class="desc">${esc(s.desc || '')}</small>${action}</div>`;
+}
+
+function shopHtml() {
+  const sorted = [...SKINS].sort((a, b) => a.price - b.price);
+  return `<p class="note">Sammle 💎 Edelsteine im Spiel und schalte neue Schlangen frei. Jede hat eigene Farben, Effekte und ein Accessoire!</p>
+  <div class="cards">${sorted.map(shopCard).join('')}</div>`;
+}
+
+function bindShop() {
+  $$('[data-use]').forEach((b) => b.onclick = () => useSkin(b.dataset.use, 'shop'));
+  $$('[data-buy]').forEach((b) => b.onclick = () => confirmBuy(skinById(b.dataset.buy)));
+}
+
+function useSkin(id, page) {
+  if (!current.progress.unlockedSkins.includes(id)) return;
+  current.progress.selectedSkin = id;
+  P.save(current);
+  audio.play('click');
+  openPage(page);
+}
+
+function confirmBuy(skin) {
+  const m = openModal(`
+    <div class="dialog"><h3>${esc(skin.name)} kaufen?</h3>
+      <canvas width="300" height="150" data-skin="${skin.id}" class="big-prev"></canvas>
+      <p>Das kostet <b>💎 ${skin.price}</b>. Danach hast du noch <b>💎 ${current.progress.gems - skin.price}</b>.</p>
+      <div class="row"><button class="btn" data-x>Lieber nicht</button><button class="btn green" id="buy-ok">Ja, kaufen!</button></div>
+    </div>`);
+  drawPreviews();
+  $('[data-x]', m).onclick = () => { closeModal(); openPage('shop'); };
+  $('#buy-ok', m).onclick = async () => {
+    const pr = current.progress;
+    // nochmal prüfen – doppeltes Tippen darf nicht zweimal abbuchen
+    if (pr.unlockedSkins.includes(skin.id) || pr.gems < skin.price) { closeModal(); openPage('shop'); return; }
+    pr.gems -= skin.price;
+    pr.unlockedSkins.push(skin.id);
+    pr.selectedSkin = skin.id;
+    await P.save(current);
+    audio.play('win');
+    const mm = openModal(`
+      <div class="dialog celebrate">
+        <h3>🎉 Freigeschaltet! 🎉</h3>
+        <canvas width="300" height="150" data-skin="${skin.id}" class="big-prev"></canvas>
+        <p><b>${esc(skin.name)}</b> gehört jetzt dir und ist ausgewählt.</p>
+        <div class="row"><button class="btn" data-x>Zum Shop</button><button class="btn green" id="try">▶ Gleich ausprobieren</button></div>
+      </div>`);
+    drawPreviews();
+    $('[data-x]', mm).onclick = () => { closeModal(); openPage('shop'); };
+    $('#try', mm).onclick = () => startGame(!!savedRound);
+  };
 }
 
 function mySnakesHtml() {
   const pr = current.progress;
-  return `<div class="cards">${SKINS.filter((s) => pr.unlockedSkins.includes(s.id)).map((s) => snakeCard(s,
-    s.id === pr.selectedSkin ? '<span class="tag ok">Ausgewählt</span>' : '<span class="tag">Antippen zum Wählen</span>',
-    s.id === pr.selectedSkin ? 'sel' : '')).join('')}</div>
-  <p class="note" style="margin-top:16px">Neue Schlangen kannst du bald im Shop mit Edelsteinen freischalten.</p>`;
+  const mine = SKINS.filter((s) => pr.unlockedSkins.includes(s.id));
+  return `<div class="cards">${mine.map((s) => `
+    <div class="scard ${s.id === pr.selectedSkin ? 'sel' : ''}" data-skin-card="${s.id}">
+      <canvas width="300" height="150" data-skin="${s.id}"></canvas><b>${esc(s.name)}</b>
+      ${s.id === pr.selectedSkin ? '<span class="tag ok">✔ Ausgewählt</span>' : '<span class="tag">Antippen zum Wählen</span>'}
+    </div>`).join('')}</div>
+  <p class="note" style="margin-top:16px">Du hast ${mine.length} von ${SKINS.length} Schlangen. Weitere gibt es im Shop!
+    <button class="btn small" data-page="shop" style="margin-left:8px">🛒 Zum Shop</button></p>`;
 }
 
 function bindMySnakes() {
-  $$('[data-skin-card]').forEach((c) => c.onclick = () => {
-    current.progress.selectedSkin = c.dataset.skinCard; P.save(current); audio.play('click'); openPage('mysnakes');
-  });
+  $$('[data-skin-card]').forEach((c) => c.onclick = () => useSkin(c.dataset.skinCard, 'mysnakes'));
 }
 
 const WORLD_LOOK = {
@@ -308,6 +368,8 @@ function rewardsHtml() {
     <p>So bekommst du Edelsteine:</p>
     <p>• Funkelnde Edelsteine im Spielfeld einsammeln: <b>+1</b></p>
     <p>• Am Ende jeder Runde: <b>+1 für je 50 Punkte</b></p>
+    <p>• Große Schlangen besiegen: sie lassen <b>1–3 Edelsteine</b> fallen</p>
+    <p>Mit Edelsteinen kaufst du im <b>Schlangen-Shop</b> neue Schlangen.</p>
     <p>Bald dazu: tägliche Ziele und Herausforderungen.</p></div>
   <div class="panel"><h3>Deine Statistik</h3>${statsHtml()}</div>`;
 }
@@ -317,25 +379,21 @@ function achievementsHtml() {
   <div class="panel">${statsHtml()}</div>`;
 }
 
-// Kleine Schlangenvorschau für Karten
+// Animierte Schlangenvorschau (Shop, Meine Schlangen, Kauf-Dialog). Läuft nur, solange sie sichtbar ist.
+let previewRaf = 0;
 function drawPreviews() {
-  $$('canvas[data-skin]').forEach((c) => {
-    const skin = skinById(c.dataset.skin), x = c.getContext('2d');
-    x.clearRect(0, 0, c.width, c.height);
-    const n = 16, r = 17;
-    const pts = [];
-    for (let i = 0; i < n; i++) { const t = i / (n - 1); pts.push([40 + t * 210, 78 + Math.sin(t * 5.2) * 30]); }
-    for (let i = 0; i < n; i++) {
-      const [px, py] = pts[i];
-      const k = i / n, sz = r * 2 * (k < 0.3 ? 0.6 + k * 1.33 : 1);
-      x.drawImage(ball(skin.colors[Math.floor((n - 1 - i) / skin.stripe) % skin.colors.length]), px - sz / 2, py - sz / 2, sz, sz);
-    }
-    const [hx, hy] = pts[n - 1];
-    for (const s of [-1, 1]) {
-      x.fillStyle = '#fff'; x.beginPath(); x.arc(hx + 6, hy + s * 7, 6.5, 0, 7); x.fill();
-      x.fillStyle = '#1d1d2b'; x.beginPath(); x.arc(hx + 8, hy + s * 7, 3.3, 0, 7); x.fill();
-    }
-  });
+  cancelAnimationFrame(previewRaf);
+  const items = $$('canvas[data-skin]').map((c) => [c, skinById(c.dataset.skin)]);
+  if (!items.length) return;
+  let last = 0;
+  const loop = (ts) => {
+    const vis = items.filter(([c]) => c.isConnected && c.offsetParent !== null);
+    if (!vis.length || document.hidden) return;
+    if (ts - last > 33) { last = ts; for (const [c, sk] of vis) drawPreview(c, sk, ts / 1000); }
+    previewRaf = requestAnimationFrame(loop);
+  };
+  for (const [c, sk] of items) drawPreview(c, sk, 0);
+  previewRaf = requestAnimationFrame(loop);
 }
 
 // ---------- Dialoge ----------

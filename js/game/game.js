@@ -4,6 +4,7 @@ import { Snake } from './snake.js';
 import { updateAI } from './ai.js';
 import { Input } from './input.js';
 import * as SP from './sprites.js';
+import * as FX from './skinfx.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -252,6 +253,18 @@ export class Game {
     }
     if (this.snakes.length > 24) this.snakes = this.snakes.filter((s) => s.alive);
 
+    // Spuren der Skins (Funken, Blasen, Schnee) – nur für Schlangen in der Nähe
+    const v = this.view;
+    for (const sn of this.snakes) {
+      if (!sn.alive || !sn.skin.trail || !v) continue;
+      if (!sn.isPlayer && (this.quality !== 'high' || sn.head.x < v.vx0 - 100 || sn.head.x > v.vx1 + 100 || sn.head.y < v.vy0 - 100 || sn.head.y > v.vy1 + 100)) continue;
+      sn.trailT = (sn.trailT || 0) - dt;
+      if (sn.trailT > 0 || this.particles.length > 200) continue;
+      sn.trailT = (sn.boosting ? 0.025 : 0.06) * (this.quality === 'high' ? 1 : 2);
+      const tail = sn.segs[Math.max(0, sn.segs.length - 2)];
+      this.particles.push(FX.trailParticle(sn.skin, tail.x, tail.y));
+    }
+
     // Partikel und schwebende Texte
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const q = this.particles[i];
@@ -390,6 +403,12 @@ export class Game {
         this.stats.score += bonus;
         this.stats.kills++;
         this.addText(v.head.x, v.head.y - 30, `+${bonus} Mampf!`, '#ffe14d', 1.6);
+        // Belohnung: große besiegte Schlangen lassen Edelsteine fallen
+        const drops = v.length >= 80 ? 3 : v.length >= 30 ? 1 : 0;
+        for (let g = 0; g < drops; g++) {
+          this.food.push({ x: v.head.x + rand(-30, 30), y: v.head.y + rand(-30, 30), value: 0, r: 13, phase: Math.random() * 6.28, life: Infinity, gem: true });
+          this.gemCount++;
+        }
         this.audio.play('gulp');
       } else if (v.isPlayer) {
         this.killerName = killer.name;
@@ -503,8 +522,22 @@ export class Game {
     for (const s of order) this.drawSnake(s, inView);
 
     for (const q of this.particles) {
+      if (!inView(q.x, q.y, 20)) continue;
       ctx.globalAlpha = Math.max(0, q.life / q.max);
-      ctx.drawImage(SP.ball(q.color, 32), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
+      if (q.shape === 'bubble') {
+        ctx.strokeStyle = q.color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.size / 2, 0, 6.29); ctx.stroke();
+      } else if (q.shape === 'snow') {
+        ctx.strokeStyle = q.color; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let k = 0; k < 3; k++) {
+          const an = k * 1.047 + q.life * 2, c = Math.cos(an) * q.size / 2, d = Math.sin(an) * q.size / 2;
+          ctx.moveTo(q.x - c, q.y - d); ctx.lineTo(q.x + c, q.y + d);
+        }
+        ctx.stroke();
+      } else {
+        ctx.drawImage(SP.ball(q.color, 32), q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -552,7 +585,6 @@ export class Game {
 
   drawSnake(s, inView) {
     const ctx = this.ctx, segs = s.segs, n = segs.length, r = s.r;
-    const cols = s.skin.colors, st = s.skin.stripe;
     const size = r * 2.15;
 
     if (this.quality === 'high') {
@@ -565,14 +597,9 @@ export class Game {
 
     const blink = s.shield > 0 && Math.floor(this.time * 8) % 2 === 0;
     if (blink) ctx.globalAlpha = 0.6;
-    for (let i = n - 1; i >= 0; i--) {
-      const p = segs[i];
-      if (!inView(p.x, p.y, size)) continue;
-      const k = i / n;
-      const sz = k > 0.7 ? size * (1 - (k - 0.7) * 1.4) : size;
-      ctx.drawImage(SP.ball(cols[Math.floor(i / st) % cols.length]), p.x - sz / 2, p.y - sz / 2, sz, sz);
-    }
+    FX.drawBody(ctx, segs, r, s.skin, this.time, inView);
     ctx.globalAlpha = 1;
+    FX.drawOverlay(ctx, segs, r, s.skin, this.time, inView, this.quality);
 
     const h = segs[0];
     if (!inView(h.x, h.y, size * 2)) return;
@@ -589,23 +616,8 @@ export class Game {
       ctx.lineTo(tx + dx * r * 0.35 - px * r * 0.25, ty + dy * r * 0.35 - py * r * 0.25);
       ctx.stroke();
     }
-    // Bäckchen
-    ctx.fillStyle = 'rgba(255,120,150,0.45)';
-    for (const sgn of [-1, 1]) {
-      ctx.beginPath(); ctx.arc(h.x + dx * r * 0.05 + px * r * 0.68 * sgn, h.y + dy * r * 0.05 + py * r * 0.68 * sgn, r * 0.22, 0, 6.29); ctx.fill();
-    }
-    // Augen mit Blickrichtung
-    const look = s.targetAngle, lx = Math.cos(look) * r * 0.13, ly = Math.sin(look) * r * 0.13;
-    for (const sgn of [-1, 1]) {
-      const ex = h.x + dx * r * 0.38 + px * r * 0.42 * sgn, ey = h.y + dy * r * 0.38 + py * r * 0.42 * sgn;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(ex, ey, r * 0.36, 0, 6.29); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = r * 0.06; ctx.stroke();
-      ctx.fillStyle = '#1d1d2b';
-      ctx.beginPath(); ctx.arc(ex + lx, ey + ly, r * 0.19, 0, 6.29); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(ex + lx - r * 0.06, ey + ly - r * 0.07, r * 0.07, 0, 6.29); ctx.fill();
-    }
+    FX.drawFace(ctx, h, a, s.targetAngle, r);
+    FX.drawAccessory(ctx, h, r, s.skin, this.time);
     if (s.shield > 0) {
       ctx.strokeStyle = 'rgba(150,230,255,0.8)'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(h.x, h.y, r * 1.9, 0, 6.29); ctx.stroke();

@@ -1,6 +1,6 @@
 // Zentrale Spiel-Konfiguration. Neue Schlangen, Welten und Avatare werden hier ergänzt.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export const GAME = {
   arena: 3600,          // Kantenlänge des quadratischen Spielfelds (Weltpixel)
@@ -25,19 +25,31 @@ export const DIFFICULTY = {
   schwer: { react: 0.1,  aggression: 0.85, sizeMin: 0.6, sizeMax: 2.0, speed: 1.05 },
 };
 
-// stripe = Anzahl Segmente pro Farbe
+// stripe = Segmente pro Farbe · fx = Animation · acc = Accessoire auf dem Kopf · trail = Farben der Spur
+// fx: shift (Farben wandern), sparkle (Glitzern), stars (Sterne), shine (Glanzstreifen), trail (Partikelspur)
 export const SKINS = [
-  { id: 'classic',   name: 'Grüni',          colors: ['#62e36e', '#3cbf57'], stripe: 3, price: 0 },
-  { id: 'rainbow',   name: 'Regenbogen',     colors: ['#ff5e5e', '#ffa83e', '#ffe14d', '#5ee06a', '#4db8ff', '#a974ff'], stripe: 2, price: 400 },
-  { id: 'fire',      name: 'Feuer',          colors: ['#ff6a2b', '#ffb02e', '#ff3d2e'], stripe: 2, price: 250 },
-  { id: 'ice',       name: 'Eis',            colors: ['#9fe8ff', '#e9fcff', '#6fc8f0'], stripe: 2, price: 250 },
-  { id: 'space',     name: 'Weltraum',       colors: ['#4b36a0', '#7b5ee6', '#2d2266'], stripe: 2, price: 350 },
-  { id: 'gold',      name: 'Gold',           colors: ['#ffd84a', '#f2b200', '#fff0a0'], stripe: 2, price: 800 },
-  { id: 'halloween', name: 'Kürbis',         colors: ['#ff8a1f', '#45305c'], stripe: 3, price: 300 },
-  { id: 'xmas',      name: 'Zuckerstange',   colors: ['#e8343b', '#ffffff', '#2fae4a'], stripe: 2, price: 300 },
-  { id: 'easter',    name: 'Osterei',        colors: ['#ffb3d9', '#b3e6ff', '#fff3a3', '#c8f7c5'], stripe: 2, price: 300 },
-  { id: 'berry',     name: 'Beere',          colors: ['#e0457b', '#ff8fb6'], stripe: 3, price: 150 },
-  { id: 'ocean',     name: 'Ozean',          colors: ['#1fa2ff', '#12d8fa'], stripe: 3, price: 150 },
+  { id: 'classic',   name: 'Grüni',        colors: ['#62e36e', '#3cbf57'], stripe: 3, price: 0,
+    desc: 'Deine treue Start-Schlange.' },
+  { id: 'berry',     name: 'Beere',        colors: ['#e0457b', '#ff8fb6'], stripe: 3, price: 100, acc: 'leaf',
+    desc: 'Süß wie eine Himbeere – mit Blatt.' },
+  { id: 'ocean',     name: 'Ozean',        colors: ['#1fa2ff', '#12d8fa'], stripe: 3, price: 150, fx: ['trail'], trail: ['#bff4ff', '#ffffff'], trailShape: 'bubble',
+    desc: 'Hinterlässt eine Spur aus Luftblasen.' },
+  { id: 'fire',      name: 'Feuer',        colors: ['#ff6a2b', '#ffb02e', '#ff3d2e'], stripe: 2, price: 250, acc: 'flame', fx: ['trail'], trail: ['#ffcf3f', '#ff6a2b', '#ff3d2e'],
+    desc: 'Heiß! Mit flackernder Flamme und Funkenspur.' },
+  { id: 'ice',       name: 'Eis',          colors: ['#9fe8ff', '#e9fcff', '#6fc8f0'], stripe: 2, price: 250, acc: 'crystal', fx: ['sparkle'],
+    desc: 'Eiskalt und glitzernd.' },
+  { id: 'halloween', name: 'Kürbis',       colors: ['#ff8a1f', '#45305c'], stripe: 3, price: 300, acc: 'witch', fx: ['trail'], trail: ['#b98cff', '#ff8a1f'],
+    desc: 'Mit Hexenhut und Zauberfunken.' },
+  { id: 'xmas',      name: 'Zuckerstange', colors: ['#e8343b', '#ffffff', '#2fae4a'], stripe: 2, price: 300, acc: 'santa', fx: ['trail'], trail: ['#ffffff'], trailShape: 'snow',
+    desc: 'Ho ho ho! Lässt es schneien.' },
+  { id: 'easter',    name: 'Osterei',      colors: ['#ffb3d9', '#b3e6ff', '#fff3a3', '#c8f7c5'], stripe: 2, price: 300, acc: 'bunny', fx: ['sparkle'],
+    desc: 'Pastellbunt mit Hasenohren.' },
+  { id: 'space',     name: 'Weltraum',     colors: ['#4b36a0', '#7b5ee6', '#2d2266'], stripe: 2, price: 350, acc: 'antenna', fx: ['stars'],
+    desc: 'Funkelnde Sterne und Antennen.' },
+  { id: 'rainbow',   name: 'Regenbogen',   colors: ['#ff5e5e', '#ffa83e', '#ffe14d', '#5ee06a', '#4db8ff', '#a974ff'], stripe: 2, price: 450, fx: ['shift', 'sparkle'],
+    desc: 'Die Farben wandern über den ganzen Körper.' },
+  { id: 'gold',      name: 'Gold',         colors: ['#ffd84a', '#f2b200', '#fff0a0'], stripe: 2, price: 600, acc: 'crown', fx: ['shine', 'sparkle'],
+    desc: 'Die königliche Schlange mit Krone.' },
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 

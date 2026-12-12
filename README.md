@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 2 – Speichern, Fortsetzen & Sichern (Version 0.2.0)**
+**Stand: Phase 3 – Schlangen-Shop (Version 0.3.0)**
 
 ---
 
@@ -26,6 +26,42 @@ Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad –
 | Computer | Maus zeigen oder Pfeiltasten / WASD | Maustaste oder Leertaste |
 
 Pause: ❚❚-Knopf oben rechts (oder `Esc`/`P`). Die Sprint-Energie (gelber Ring) lädt sich von selbst wieder auf.
+
+---
+
+## Edelsteine und Schlangen-Shop (Phase 3)
+
+**Edelsteine verdienen:**
+* 💎 im Spielfeld einsammeln: +1
+* Rundenende: +1 je 50 Punkte
+* Große Schlangen besiegen: ab Länge 30 fällt 1 Edelstein heraus, ab Länge 80 sogar 3
+
+**Shop:** 11 Schlangen, jede mit eigenen Farben, eigener Animation und eigenem Accessoire.
+Keine echten Geldzahlungen, keine Zufalls-/Glücksspielmechanik – man sieht immer genau, was man bekommt.
+
+| Schlange | Preis | Besonderheit |
+|---|---|---|
+| Grüni | gratis | Start-Schlange |
+| Beere | 💎 100 | Blatt auf dem Kopf |
+| Ozean | 💎 150 | Luftblasen-Spur |
+| Feuer | 💎 250 | flackernde Flamme, Funkenspur |
+| Eis | 💎 250 | Eiskristall, Glitzern |
+| Kürbis (Halloween) | 💎 300 | Hexenhut, Zauberfunken |
+| Zuckerstange (Weihnachten) | 💎 300 | Zipfelmütze, Schneeflocken |
+| Osterei (Ostern) | 💎 300 | wackelnde Hasenohren, Glitzern |
+| Weltraum | 💎 350 | Antennen, funkelnde Sterne |
+| Regenbogen | 💎 450 | Farben wandern über den Körper |
+| Gold | 💎 600 | Krone, Glanzstreifen |
+
+* Reicht das Geld noch nicht, zeigt ein Balken „Noch X Edelsteine“.
+* Kaufen nur mit Bestätigung; doppeltes Tippen bucht nicht doppelt ab.
+* Nach dem Kauf ist die Schlange sofort ausgewählt („Gleich ausprobieren“).
+* *Meine Schlangen*: zwischen allen freigeschalteten Schlangen wechseln.
+* Die Gegner benutzen ebenfalls alle Skins – so sieht man im Spiel, was es zu entdecken gibt.
+
+**Neue Schlange hinzufügen:** Eintrag in `SKINS` (`js/config.js`) mit `colors`, `price`, optional `fx`
+(`shift`, `sparkle`, `stars`, `shine`, `trail`), `acc` (`crown`, `santa`, `witch`, `bunny`, `antenna`,
+`flame`, `crystal`, `leaf`) und `trail`-Farben. Neue Accessoires in `js/game/skinfx.js`.
 
 ---
 
@@ -83,6 +119,7 @@ snake-adventure/
 │       ├── snake.js    Schlangen-Bewegung und Wachstum
 │       ├── ai.js       Gegner-KI
 │       ├── input.js    Touch-Joystick, Maus, Tastatur
+│       ├── skinfx.js   Skin-Aussehen: Effekte, Accessoires, Spuren, Shop-Vorschau
 │       └── sprites.js  Vorgerenderte Grafiken (Kugeln, Edelsteine, Deko, Boden)
 └── assets/             (für spätere Icons, Sounds, Grafiken)
 ```
@@ -120,6 +157,12 @@ python3 -m http.server 8080
 - [x] Seite neu laden → Profile, Edelsteine und Rekorde sind noch da
 - [x] App in den Hintergrund → Spiel pausiert automatisch und speichert
 
+### Testliste Phase 3
+- [x] Shop zeigt alle Schlangen mit animierter Vorschau, Preis bzw. Fortschrittsbalken
+- [x] Kauf: Edelsteine werden genau einmal abgezogen, Schlange freigeschaltet und ausgewählt
+- [x] Gekaufte Schlange erscheint im Spiel mit Effekten und Accessoire
+- [x] Alle Skins gleichzeitig im Spiel – keine Fehler, Leistung unverändert
+
 ### Testliste Phase 2
 - [x] Alte Phase-1-Daten werden beim Update übernommen (Datenbank-Upgrade)
 - [x] Browser mitten in der Runde hart beendet → nach Neustart „Weiterspielen“, Länge/Punkte/Edelsteine stimmen
@@ -156,7 +199,7 @@ ohne Internet sofort startet.
 |---|---|---|
 | 1 | Menü, Profile, Schlange, Futter, Wachstum, Punkte, KI-Gegner, Touch, erste Welt | ✅ fertig |
 | 2 | Spielstand fortsetzen, Backup/Export/Import, Speicher-Härtung | ✅ fertig |
-| 3 | Edelstein-Shop, Skins freischalten | ⏳ |
+| 3 | Edelstein-Shop, Skins freischalten | ✅ fertig |
 | 4 | Welten: Halloween, Weihnachten, Ostern | ⏳ |
 | 5 | Power-ups, Erfolge, Herausforderungen, tägliche Ziele | ⏳ |
 | 6 | PWA, Service Worker, Offline-Schnellstart, App-Icon | ⏳ |
