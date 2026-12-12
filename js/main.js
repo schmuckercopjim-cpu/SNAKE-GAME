@@ -2,7 +2,7 @@
 // Die Spiel-Engine wird erst beim Tippen auf "Spielen" nachgeladen – so startet die App schneller.
 import * as store from './storage.js';
 import * as P from './profiles.js';
-import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, DIFFICULTY, POWERUPS, COOP_TIME, skinById, worldById, seasonalWorld, VERSION } from './config.js';
+import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, DIFFICULTY, POWERUPS, COOP_TIME, skinById, worldById, seasonRange, worldOpen, xpForLevel, VERSION } from './config.js';
 import * as A from './achievements.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
@@ -65,7 +65,7 @@ function renderProfiles(lastId) {
   list.innerHTML = profiles.map((p) => `
     <button class="pcard ${p.id === lastId ? 'last' : ''}" data-pid="${esc(p.id)}">
       ${avatarHtml(p)}<b>${esc(p.name)}</b>
-      <small>💎 ${p.progress.gems} · Rekord ${p.progress.highscore}</small>
+      <small>⭐ Level ${p.progress.level} · 💎 ${p.progress.gems}</small>
     </button>`).join('') +
     (profiles.length < MAX_PROFILES ? `<button class="pcard add" data-add><span class="plus">+</span><b>Neuer Spieler</b></button>` : '');
   $$('[data-pid]', list).forEach((b) => b.onclick = () => selectProfile(b.dataset.pid));
@@ -144,6 +144,26 @@ function confirmDelete(p) {
   };
 }
 
+// ---------- Level & Welten-Freischaltung ----------
+const fmtDay = (d) => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+const isOpen = (w, p = current) => worldOpen(w, p.progress.level);
+// gewählte Welt – oder die Blumenwiese, wenn sie (noch / gerade) nicht spielbar ist
+const playableWorld = (p = current) => { const w = worldById(p.progress.selectedWorld); return isOpen(w, p) ? w : WORLDS[0]; };
+function lockText(w) {
+  if (w.when) {
+    const r = seasonRange(w);
+    return r ? `Nur vom ${fmtDay(r[0])} bis ${fmtDay(r[1])}` : 'Kommt bald';
+  }
+  return `Ab Level ${w.level}`;
+}
+function xpHtml(p) {
+  const pr = p.progress, lo = xpForLevel(pr.level), hi = xpForLevel(pr.level + 1);
+  // Punkte einer gespeicherten, noch nicht beendeten Runde zählen in der Anzeige schon mit
+  const xp = Math.max(lo, pr.xp + (p === current && savedRound ? +savedRound.stats?.score || 0 : 0));
+  const pct = Math.max(0, Math.min(100, Math.floor((xp - lo) / (hi - lo) * 100)));
+  return `<div class="bar"><i style="width:${pct}%"></i><span>⭐ Level ${pr.level} · noch ${Math.max(0, hi - xp)} Punkte bis Level ${pr.level + 1}</span></div>`;
+}
+
 // ---------- Hauptmenü ----------
 const TILES = [
   { id: 'profiles', ic: '👥', t: 'Spieler wechseln', c: '#3a86ff' },
@@ -160,11 +180,13 @@ function renderMenu() {
   const p = current;
   $('#m-avatar').outerHTML = `<span class="avatar" id="m-avatar" style="--c:${esc(p.color)}">${esc(p.avatar)}</span>`;
   $('#m-name').textContent = p.name;
+  $('#m-level').textContent = `⭐ Level ${p.progress.level}`;
+  $('#m-xp').innerHTML = xpHtml(p);
   $('#m-gems').textContent = p.progress.gems;
   const sr = savedRound;
   $('#btn-play').textContent = sr ? '▶ Weiterspielen' : '▶ Spielen';
   $('#btn-new').hidden = !sr;
-  $('#m-world').textContent = '🌍 ' + worldById(sr?.world || p.progress.selectedWorld).name;
+  $('#m-world').textContent = '🌍 ' + (sr ? worldById(sr.world) : playableWorld(p)).name;
   $('#m-best').textContent = sr
     ? `Deine Runde ist gespeichert: Länge ${sr.player.g.length / 2} · ${sr.stats.score} Punkte`
     : p.progress.highscore ? `Dein Rekord: ${p.progress.highscore} Punkte` : 'Friss Kugeln und werde die längste Schlange!';
@@ -275,6 +297,7 @@ function shopCard(s) {
   const owned = pr.unlockedSkins.includes(s.id), sel = pr.selectedSkin === s.id;
   let action;
   if (sel) action = '<span class="tag ok">✔ Ausgewählt</span>';
+  else if (s.level && !owned) action = `<span class="tag lock">🔒 Wird mit Level ${s.level} freigeschaltet (du bist Level ${pr.level})</span>`;
   else if (s.reward && !owned) action = `<span class="tag reward">🏆 Belohnung für den Erfolg „${esc(A.achById(s.reward)?.name || '')}“</span>`;
   else if (owned) action = `<button class="btn small green" data-use="${s.id}">Benutzen</button>`;
   else if (pr.gems >= s.price) action = `<button class="btn small buy" data-buy="${s.id}">💎 ${s.price} · Kaufen</button>`;
@@ -288,7 +311,8 @@ function shopCard(s) {
 }
 
 function shopHtml() {
-  const sorted = [...SKINS].sort((a, b) => (!!a.reward - !!b.reward) || (a.price - b.price));
+  const special = (s) => (s.reward || s.level ? 1 : 0);
+  const sorted = [...SKINS].sort((a, b) => (special(a) - special(b)) || (a.price - b.price));
   return `<p class="note">Sammle 💎 Edelsteine im Spiel und schalte neue Schlangen frei. Jede hat eigene Farben, Effekte und ein Accessoire!</p>
   <div class="cards">${sorted.map(shopCard).join('')}</div>`;
 }
@@ -318,7 +342,7 @@ function confirmBuy(skin) {
   $('#buy-ok', m).onclick = async () => {
     const pr = current.progress;
     // nochmal prüfen – doppeltes Tippen darf nicht zweimal abbuchen
-    if (skin.reward || pr.unlockedSkins.includes(skin.id) || pr.gems < skin.price) { closeModal(); openPage('shop'); return; }
+    if (skin.reward || skin.level || pr.unlockedSkins.includes(skin.id) || pr.gems < skin.price) { closeModal(); openPage('shop'); return; }
     pr.gems -= skin.price;
     pr.unlockedSkins.push(skin.id);
     pr.selectedSkin = skin.id;
@@ -355,21 +379,34 @@ function bindMySnakes() {
   $$('[data-skin-card]').forEach((c) => c.onclick = () => useSkin(c.dataset.skinCard, 'mysnakes'));
 }
 
-function worldsHtml() {
-  const sel = current.progress.selectedWorld, season = seasonalWorld();
-  return `<div class="cards worlds">${WORLDS.filter((w) => w.available).map((w) => `
-    <div class="scard world ${w.id === sel ? 'sel' : ''}" data-world="${w.id}">
-      ${season?.id === w.id ? '<span class="season">Passt zur Jahreszeit!</span>' : ''}
+function worldCard(w, sel) {
+  const open = isOpen(w);
+  let tag;
+  if (!open) tag = `<span class="tag ${w.when ? 'soon2' : 'lock'}">🔒 ${esc(lockText(w))}</span>`;
+  else if (w.id === sel) tag = '<span class="tag ok">✔ Ausgewählt</span>';
+  else tag = '<span class="tag">Antippen zum Wählen</span>';
+  return `<div class="scard world ${w.id === sel && open ? 'sel' : ''} ${open ? '' : 'locked'}" data-world="${w.id}">
+      ${w.when && open ? `<span class="season">Nur jetzt – bis ${esc(fmtDay(seasonRange(w)[1]))}!</span>` : ''}
       <canvas width="360" height="180" data-wprev="${w.id}"></canvas>
-      <b>${esc(w.name)}</b><small class="desc">${esc(w.desc)}</small>
-      ${w.id === sel ? '<span class="tag ok">✔ Ausgewählt</span>' : '<span class="tag">Antippen zum Wählen</span>'}
-    </div>`).join('')}</div>
+      <b>${open ? '' : '🔒 '}${esc(w.name)}</b><small class="desc">${esc(w.desc)}</small>${tag}</div>`;
+}
+
+function worldsHtml() {
+  const sel = playableWorld().id;
+  return `<div class="panel" style="margin-bottom:14px">${xpHtml(current)}
+    <p class="note" style="margin:10px 0 0">Jeder Punkt im Spiel ist Erfahrung. Neue Level schalten neue Welten frei.</p></div>
+  <h3 class="world-group">🗺️ Abenteuer-Welten</h3>
+  <div class="cards worlds">${WORLDS.filter((w) => !w.when).map((w) => worldCard(w, sel)).join('')}</div>
+  <h3 class="world-group">🎉 Feiertags-Welten – nur zur passenden Jahreszeit</h3>
+  <div class="cards worlds">${WORLDS.filter((w) => w.when).map((w) => worldCard(w, sel)).join('')}</div>
   <p class="note" style="margin-top:16px">Jede Welt hat eigene Deko, eigenes Futter, eigenes Wetter und eigene Musik.</p>`;
 }
 
 function bindWorlds() {
   $$('[data-world]').forEach((c) => c.onclick = () => {
-    current.progress.selectedWorld = c.dataset.world;
+    const w = worldById(c.dataset.world);
+    if (!isOpen(w)) { audio.play('click'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); return; }
+    current.progress.selectedWorld = w.id;
     P.save(current); audio.play('click'); openPage('worlds');
   });
   $$('canvas[data-wprev]').forEach((c) => drawWorldPreview(c, worldById(c.dataset.wprev)));
@@ -665,9 +702,9 @@ function openSetup() {
   // Spieleranzahl/Mitspieler merken wir pro Profil; Schwierigkeit und Welt stehen im Profil selbst
   const st = lastSetup?.owner === current.id ? { ...lastSetup } : { players: 1, partner: null };
   st.difficulty = current.settings.difficulty;
-  st.world = current.progress.selectedWorld;
+  st.world = playableWorld().id;
   if (st.partner !== 'guest' && !others.some((p) => p.id === st.partner)) st.partner = others[0]?.id || 'guest';
-  const worlds = WORLDS.filter((w) => w.available);
+  const worlds = WORLDS.filter((w) => isOpen(w));
   const html = () => `
     <div class="dialog wide setup"><h3>Neue Runde</h3>
       <h4>Wer spielt?</h4>
@@ -730,7 +767,8 @@ async function startGame(resume = false, setup = null) {
     const multi = setup.players === 2;
     const mate = multi ? (profiles.find((p) => p.id === setup.partner && p.id !== current.id) || guestProfile()) : null;
     const members = mate ? [current, mate] : [current];
-    const world = worldById(setup.world || current.progress.selectedWorld);
+    let world = worldById(setup.world || current.progress.selectedWorld);
+    if (!snap && !isOpen(world)) world = WORLDS[0];
     closeModal();
     show('game');
     const hud = $('#s-game .hud');
@@ -793,6 +831,7 @@ function creditRound(p, st, coop) {
   pr.totalFood += Math.round(+st.food || 0);
   pr.totalKills += +st.kills || 0;
   pr.totalGems += +st.gems || 0;
+  pr.xp += Math.round(+st.score || 0);
   pr.powerups += +st.powerups || 0;
   pr.playSeconds += Math.round(+st.seconds || 0);
   pr.highscore = Math.max(pr.highscore, +st.score || 0);
@@ -864,7 +903,7 @@ function showGameOver(res) {
   const m = openModal(`
     <div class="dialog">
       <h3>${st.score >= 100 ? 'Super gespielt!' : 'Gut gemacht!'}</h3>
-      <p>${who ? `Du bist mit der größeren Schlange <b>${esc(who)}</b> zusammengestoßen.` : 'Deine Runde ist vorbei.'}</p>
+      <p>${who ? `Die größere Schlange <b>${esc(who)}</b> hat deinen Kopf erwischt.` : 'Deine Runde ist vorbei.'}</p>
       <div class="big-score">${st.score}</div><small>Punkte</small><br>
       ${me.newBest ? '<span class="newbest">⭐ Neuer Rekord! ⭐</span>' : ''}
       <div class="res-grid">

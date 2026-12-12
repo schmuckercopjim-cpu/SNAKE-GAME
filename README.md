@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 5 – Extras, Schwierigkeitsgrade & Zwei-Spieler-Modus (Version 0.5.0)**
+**Stand: Phase 5+ – Level, neue Welten, LKW-Schlange & sanftere Zusammenstöße (Version 0.6.0)**
 
 ▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
 
@@ -13,7 +13,12 @@ Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad –
 * Du steuerst eine Schlange über eine Blumenwiese.
 * Friss die leuchtenden Kugeln – damit wirst du länger.
 * Sammle funkelnde **💎 Edelsteine** – sie werden in deinem Profil gespeichert.
-* **Clash-Regel:** Stoßen zwei Schlangen zusammen, gewinnt die **längere**. Die kürzere zerfällt in Futterkugeln.
+* **Zusammenstöße (kinderfreundlich):**
+  * **Kopf an Kopf:** die **längere** Schlange frisst die kürzere – die kürzere zerfällt in Futterkugeln.
+  * **Fährst du in eine größere Schlange hinein**, passiert dir nichts: Du prallst ab und gleitest an ihr entlang wie an einem Stein.
+  * **Fährst du in eine kleinere Schlange hinein**, beißt du ihr den Schwanz ab („Schnapp!“). Der abgebissene Teil wird
+    zu Futter, der Teil mit dem Kopf fährt weiter. Umgekehrt kann dir eine größere Schlange auch den Schwanz abknabbern.
+  * **Besiegt** ist man nur, wenn eine größere Schlange einen **am Kopf erwischt** (oder direkt hinter dem Kopf abbeißt).
   * Gelbe Namen = kleiner als du (Beute), rote Namen = größer als du (Vorsicht!).
   * Auf der Minikarte unten links: Weiß = du, Gelb = kleiner, Rot = größer.
 * Der Spielfeldrand ist eine Hecke – dort prallt man nur ab, man verliert nicht.
@@ -75,6 +80,29 @@ Erfolge ploppen schon mitten im Spiel auf.
 
 **📅 Tagesziele:** Jeden Tag drei neue Ziele (leicht/mittel/schwer, +10/+15/+20 💎), alle drei geschafft:
 +25 💎 extra. Fortschritt zählt über alle Runden des Tages. Alle Belohnungen sind fest – kein Glücksspiel.
+
+---
+
+## Level, Welten & LKW (Version 0.6)
+
+**Level:** Jeder Punkt aus jeder Runde ist Erfahrung. Level 2 ab 100 Punkten, Level 3 ab 300, Level 4 ab 600,
+Level 5 ab 1000, Level 6 ab 1500 … (jedes Level etwas mehr). Jeder Aufstieg bringt +10 💎.
+Level und Fortschrittsbalken stehen im Hauptmenü. Ältere Spielstände bekommen ihre bisherigen Leistungen als Erfahrung angerechnet.
+
+| Welt | Wann spielbar |
+|---|---|
+| 🌼 Blumenwiese | immer |
+| 🏖️ Sonnenstrand (neu) | ab Level 3 |
+| 🌴 Dschungel (neu) | ab Level 6 |
+| 🎃 Halloween | 1. Oktober – 10. November |
+| 🎄 Weihnachten | 1. Dezember – 6. Januar |
+| 🐣 Ostern | 3 Wochen vor bis 2 Wochen nach Ostersonntag (wird jedes Jahr ausgerechnet) |
+
+Gesperrte Welten sind auf der Welten-Seite grau mit 🔒 und zeigen, ab wann es sie gibt.
+Eine schon gespeicherte Runde kann immer zu Ende gespielt werden, auch wenn die Saison vorbei ist.
+
+**🚚 Brummi-LKW** (ab Level 5, in „Meine Schlangen“): Führerhaus mit Augen, bunte Anhänger mit Rädern,
+Abgaswölkchen – und beim Sprinten hupt er.
 
 ---
 
@@ -231,6 +259,15 @@ python3 -m http.server 8080
 - [x] Seite neu laden → Profile, Edelsteine und Rekorde sind noch da
 - [x] App in den Hintergrund → Spiel pausiert automatisch und speichert
 
+### Testliste Version 0.6
+- [x] Neues Profil: nur Blumenwiese (+ Weihnachten im Dezember) spielbar, Rest gesperrt mit Hinweis
+- [x] Jahreszeiten: Weihnachten 12.12. ja / 10.1. nein, Halloween 20.10. ja, Ostern 2026 = 5. April, 2027 = 28. März
+- [x] Level-Aufstieg mitten im Spiel, mit Level 5 wird der LKW freigeschaltet
+- [x] Klein fährt in großen Körper → prallt ab, lebt weiter
+- [x] Groß beißt kleinen Schwanz ab → kleine Schlange lebt, ist kürzer, Schwanz wird Futter
+- [x] Kopf an Kopf → größere gewinnt; Biss direkt hinter den Kopf → besiegt
+- [x] LKW im Strand/Dschungel: ca. 2 ms pro Bild
+
 ### Testliste Phase 5
 - [x] Start-Dialog: Spieleranzahl, Mitspieler, 4 Schwierigkeitsstufen, Welt
 - [x] „Sehr leicht“: 5 Gegner, die den Spieler nie jagen; Schwierigkeit bleibt beim Fortsetzen erhalten
@@ -293,4 +330,5 @@ ohne Internet sofort startet.
 | 3 | Edelstein-Shop, Skins freischalten | ✅ fertig |
 | 4 | Welten: Halloween, Weihnachten, Ostern | ✅ fertig |
 | 5 | Power-ups, Erfolge, tägliche Ziele, Belohnungs-Schlangen, Schwierigkeitsgrade, Zwei-Spieler-Modus | ✅ fertig |
+| 5+ | Level, Strand & Dschungel, Feiertags-Welten nach Jahreszeit, LKW-Schlange, sanftere Zusammenstöße | ✅ fertig |
 | 6 | PWA, Service Worker, Offline-Schnellstart, App-Icon | ⏳ |

@@ -12,6 +12,7 @@ export function segColor(skin, i, t) {
 
 // Körper zeichnen (Schwanz zuerst, damit der Kopf oben liegt)
 export function drawBody(ctx, segs, r, skin, t, inView) {
+  if (skin.shape === 'truck') return drawTruckBody(ctx, segs, r, skin, inView);
   const n = segs.length, size = r * 2.15;
   for (let i = n - 1; i >= 0; i--) {
     const p = segs[i];
@@ -20,6 +21,73 @@ export function drawBody(ctx, segs, r, skin, t, inView) {
     const sz = k > 0.7 ? size * (1 - (k - 0.7) * 1.4) : size;
     ctx.drawImage(ball(segColor(skin, i, t)), p.x - sz / 2, p.y - sz / 2, sz, sz);
   }
+}
+
+// ---------- LKW: bunte Anhänger mit Rädern ----------
+// Pro Anhänger nur zwei Linienzüge + vier Räder → sehr günstig zu zeichnen.
+const TRUCK_K = 7; // Segmente pro Anhänger
+function drawTruckBody(ctx, segs, r, skin, inView) {
+  const n = segs.length;
+  ctx.lineJoin = 'round';
+  const line = (a, b, w, col, cap = 'butt') => {
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = cap;
+    ctx.beginPath(); ctx.moveTo(segs[a].x, segs[a].y);
+    for (let i = a + 1; i <= b; i++) ctx.lineTo(segs[i].x, segs[i].y);
+    ctx.stroke();
+  };
+  const wheel = (i) => {
+    const p = segs[i], q = segs[Math.max(0, i - 1)], o = segs[Math.min(n - 1, i + 1)];
+    let dx = q.x - o.x, dy = q.y - o.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    for (const sg of [-1, 1]) {
+      const wx = p.x - dy * r * 0.95 * sg, wy = p.y + dx * r * 0.95 * sg;
+      ctx.fillStyle = '#2d2d3a'; ctx.beginPath(); ctx.arc(wx, wy, r * 0.42, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#c9d3dc'; ctx.beginPath(); ctx.arc(wx, wy, r * 0.16, 0, 6.29); ctx.fill();
+    }
+  };
+  // Kupplung: dünne dunkle Linie durch den ganzen Zug
+  if (n > 2) line(0, n - 1, r * 0.35, '#5a6470', 'round');
+  for (let a = n - 1 - ((n - 2) % TRUCK_K); a >= 1; a -= TRUCK_K) {
+    const b = Math.min(n - 1, a + TRUCK_K - 2);
+    if (b - a < 1) continue;
+    const m = segs[(a + b) >> 1];
+    if (inView && !inView(m.x, m.y, r * TRUCK_K)) continue;
+    wheel(Math.min(b, a + 1)); wheel(Math.max(a, b - 1));
+    const col = skin.colors[Math.floor(a / TRUCK_K) % skin.colors.length];
+    line(a, b, r * 2.1, 'rgba(0,0,0,0.35)');
+    line(a, b, r * 1.8, col);
+    line(a, b, r * 0.45, 'rgba(255,255,255,0.45)');
+  }
+}
+
+// Führerhaus des LKW mit freundlichen Augen in der Windschutzscheibe
+function drawTruckCab(ctx, h, angle, look, r, skin) {
+  ctx.save();
+  ctx.translate(h.x, h.y); ctx.rotate(angle);
+  const W = r * 1.05;
+  const rr = (x, y, w, hh, rad) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, hh, rad) : ctx.rect(x, y, w, hh); };
+  for (const sg of [-1, 1]) { ctx.fillStyle = '#2d2d3a'; ctx.beginPath(); ctx.arc(r * 0.45, W * sg, r * 0.42, 0, 6.29); ctx.fill(); }
+  rr(-r * 1.1, -W, r * 2.45, W * 2, r * 0.35);
+  ctx.fillStyle = skin.cab || '#e8343b'; ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = r * 0.12; ctx.stroke();
+  rr(r * 0.05, -W * 0.82, r * 0.62, W * 1.64, r * 0.2); ctx.fillStyle = '#bfe9ff'; ctx.fill();
+  // Augen in der Scheibe
+  const la = look - angle, lx = Math.cos(la) * r * 0.08, ly = Math.sin(la) * r * 0.08;
+  for (const sg of [-1, 1]) {
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(r * 0.36, W * 0.42 * sg, r * 0.27, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#1d1d2b'; ctx.beginPath(); ctx.arc(r * 0.4 + lx, W * 0.42 * sg + ly, r * 0.14, 0, 6.29); ctx.fill();
+  }
+  ctx.fillStyle = '#9aa5b1'; ctx.fillRect(r * 1.3, -W * 0.95, r * 0.16, W * 1.9); // Stoßstange
+  ctx.fillStyle = '#fff6a8';
+  for (const sg of [-1, 1]) { ctx.beginPath(); ctx.arc(r * 1.18, W * 0.68 * sg, r * 0.18, 0, 6.29); ctx.fill(); }
+  ctx.fillStyle = '#ffcf3f'; ctx.fillRect(-r * 0.7, -W * 0.35, r * 0.5, W * 0.7); // Dachlicht
+  ctx.fillStyle = '#9aa5b1'; ctx.beginPath(); ctx.arc(-r * 0.75, W * 0.72, r * 0.16, 0, 6.29); ctx.fill(); // Auspuff
+  ctx.restore();
+}
+
+// Kopf zeichnen: normales Gesicht oder LKW-Führerhaus
+export function drawHead(ctx, h, angle, look, r, skin) {
+  if (skin.shape === 'truck') drawTruckCab(ctx, h, angle, look, r, skin);
+  else drawFace(ctx, h, angle, look, r);
 }
 
 // Glitzern, Sterne, Glanzstreifen – nur wenige Zeichenbefehle, daher auch fürs iPad 6 ok.
@@ -168,6 +236,10 @@ export function drawAccessory(ctx, h, r, skin, t) {
 export function trailParticle(skin, x, y) {
   const c = skin.trail[Math.floor(Math.random() * skin.trail.length)];
   const shape = skin.trailShape || 'spark';
+  if (shape === 'smoke') {
+    const a = Math.random() * 6.28;
+    return { x, y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12 - 10, life: 0.9, max: 0.9, color: c, size: 12, grow: 22, shape: 'smoke' };
+  }
   const a = Math.random() * 6.28, sp = shape === 'bubble' ? 15 : 35;
   return {
     x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6,
@@ -203,6 +275,6 @@ export function drawPreview(canvas, skin, t) {
   drawOverlay(x, segs, r, skin, t);
   const h = segs[0], h1 = segs[1];
   const ang = Math.atan2(h.y - h1.y, h.x - h1.x);
-  drawFace(x, h, ang, ang, r);
+  drawHead(x, h, ang, ang, r, skin);
   drawAccessory(x, h, r, skin, t);
 }

@@ -14,6 +14,8 @@ const newStats = () => ({ score: 0, gems: 0, food: 0, kills: 0, maxLength: 0, se
 const POWER_KEYS = Object.keys(POWERUPS);
 const MAX_POWERUPS = 5;
 const RESPAWN_TIME = 3;
+const HEAD_ZONE = 2;   // Segmente 0–2 zählen als Kopf
+const MIN_LEFT = 4;    // so kurz darf eine Schlange werden, bevor sie besiegt ist
 
 export class Game {
   // opts: canvas, hud, players:[{profile, skin}], world, settings, difficulty, audio, music,
@@ -296,6 +298,9 @@ export class Game {
       if (!p.alive) return;
       if (inp.angle !== null) p.targetAngle = inp.angle;
       p.boost = inp.boost;
+      if (p.bumpT) p.bumpT = Math.max(0, p.bumpT - dt);
+      if (p.skin.shape === 'truck' && p.boosting && !p.wasBoost) this.audio.play('horn');
+      p.wasBoost = p.boosting;
       this.pstats[i].seconds += dt;
       for (const k in p.pow) if (p.pow[k] > 0) p.pow[k] = Math.max(0, p.pow[k] - dt);
       if (p.pow.turbo > 0) p.energy = 1;
@@ -355,6 +360,7 @@ export class Game {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const q = this.particles[i];
       q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.94; q.vy *= 0.94;
+      if (q.grow) q.size += q.grow * dt;
       if (q.life <= 0) this.particles.splice(i, 1);
     }
     for (let i = this.texts.length - 1; i >= 0; i--) {
@@ -487,32 +493,83 @@ export class Game {
     this.audio.play('power');
   }
 
+  // Zusammenstoß-Regeln (kinderfreundlich):
+  // • Kopf an Kopf: die längere Schlange frisst die kürzere.
+  // • Kopf in einen fremden Körper: Ist man länger, frisst man sich durch – der hintere Teil der anderen
+  //   Schlange zerfällt zu Futter, ihr Kopf-Teil fährt weiter. Ist man kürzer, prallt man ab wie an einem Stein.
+  // • Wird eine Schlange bis kurz hinter den Kopf aufgefressen, ist sie besiegt.
   collide() {
     const ss = this.snakes;
     for (const a of ss) {
       if (!a.alive) continue;
       const h = a.head;
       for (const b of ss) {
-        if (b === a || !b.alive) continue;
+        if (b === a || !b.alive || !a.alive) continue;
         if (a.isPlayer && b.isPlayer) continue; // Mitspieler sind Freunde
         const bb = b.bbox;
         if (h.x < bb.x0 - a.r || h.x > bb.x1 + a.r || h.y < bb.y0 - a.r || h.y > bb.y1 + a.r) continue;
         const rr = (a.r + b.r) * 0.78, rr2 = rr * rr;
-        let hit = false;
         const segs = b.segs;
+        let hit = -1, best = rr2;
         for (let i = 0; i < segs.length; i++) {
-          const dx = h.x - segs[i].x, dy = h.y - segs[i].y;
-          if (dx * dx + dy * dy < rr2) { hit = true; break; }
+          const dx = h.x - segs[i].x, dy = h.y - segs[i].y, d2 = dx * dx + dy * dy;
+          if (d2 < best) { best = d2; hit = i; }
         }
-        if (!hit) continue;
-        // Clash-Regel: die längere Schlange gewinnt, die kürzere zerfällt zu Futter
-        if (a.length > b.length) {
-          if (b.shield <= 0) this.kill(b, a);
-        } else if (a.shield <= 0) {
-          this.kill(a, b);
-          break;
+        if (hit < 0) continue;
+        const bigger = a.length > b.length;
+        if (hit <= HEAD_ZONE) {
+          // Kopf an Kopf
+          if (bigger && b.shield <= 0) this.kill(b, a);
+          else if (b.length > a.length && a.shield <= 0) this.kill(a, b);
+          else this.bounce(a, segs[hit], rr);
+        } else if (bigger) {
+          if (b.shield <= 0) this.cut(b, hit, a);
+        } else {
+          this.bounce(a, segs[hit], rr);
         }
       }
+    }
+  }
+
+  // Kopf aus dem Hindernis schieben und an ihm entlang gleiten lassen
+  bounce(s, seg, rr) {
+    const h = s.head;
+    let nx = h.x - seg.x, ny = h.y - seg.y;
+    let d = Math.hypot(nx, ny);
+    if (d < 0.01) { nx = -Math.cos(s.angle); ny = -Math.sin(s.angle); d = 1; }
+    nx /= d; ny /= d;
+    h.x = seg.x + nx * rr; h.y = seg.y + ny * rr;
+    let dx = Math.cos(s.angle), dy = Math.sin(s.angle);
+    const dot = dx * nx + dy * ny;
+    if (dot < 0) {
+      dx -= dot * nx * 1.3; dy -= dot * ny * 1.3; // Richtung zur Seite drehen (leicht weg vom Hindernis)
+      s.angle = Math.atan2(dy, dx);
+      if (!s.isPlayer) { s.targetAngle = s.angle; s.wanderAngle = s.angle; }
+    }
+    if (s.isPlayer && !s.bumpT) { s.bumpT = 0.4; this.audio.play('click'); }
+  }
+
+  // Schlange v ab Segment idx abbeißen: der Schwanz wird zu Futter
+  cut(v, idx, eater) {
+    if (idx <= MIN_LEFT) return this.kill(v, eater);
+    const tail = v.segs.splice(idx);
+    v.mass = Math.min(v.mass, idx);
+    const cols = v.skin.colors;
+    for (let i = 0; i < tail.length; i += 2) {
+      if (this.food.length >= GAME.foodMax) break;
+      const q = tail[i];
+      this.spawnFood(q.x + rand(-8, 8), q.y + rand(-8, 8), {
+        dropped: true, value: 1, r: 9, color: cols[Math.floor((idx + i) / v.skin.stripe) % cols.length], life: rand(22, 32),
+      });
+    }
+    if (this.quality === 'high') this.burst(tail[0].x, tail[0].y, cols[0], 8);
+    if (eater.isPlayer) {
+      this.pstats[eater.pi].score += this.points(eater, 3);
+      this.addText(tail[0].x, tail[0].y - 20, 'Schnapp!', '#ffe14d', 1);
+      this.audio.play('nibble');
+    } else if (v.isPlayer) {
+      this.addText(v.head.x, v.head.y - 40, 'Autsch, Schwanz weg!', '#ffd0d0', 1.4);
+      this.audio.play('nibble');
     }
   }
 
@@ -853,7 +910,7 @@ export class Game {
     const a = s.angle, dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx;
 
     // Zunge beim Sprinten
-    if (s.boosting) {
+    if (s.boosting && s.skin.shape !== 'truck') {
       const tx = h.x + dx * r * 1.25, ty = h.y + dy * r * 1.25;
       ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = r * 0.18; ctx.lineCap = 'round';
       ctx.beginPath();
@@ -863,7 +920,7 @@ export class Game {
       ctx.lineTo(tx + dx * r * 0.35 - px * r * 0.25, ty + dy * r * 0.35 - py * r * 0.25);
       ctx.stroke();
     }
-    FX.drawFace(ctx, h, a, s.targetAngle, r);
+    FX.drawHead(ctx, h, a, s.targetAngle, r, s.skin);
     FX.drawAccessory(ctx, h, r, s.skin, this.time);
     if (s.shield > 0) {
       ctx.strokeStyle = 'rgba(150,230,255,0.8)'; ctx.lineWidth = 4;

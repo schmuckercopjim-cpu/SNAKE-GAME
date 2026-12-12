@@ -2,7 +2,7 @@
 // Getrennt gespeichert: 1. dauerhafter Fortschritt (progress), 2. Einstellungen (settings),
 // 3. aktuelle Runde (eigener Speicherbereich "rounds", siehe storage.js).
 import * as store from './storage.js';
-import { DEFAULT_SETTINGS, AVATARS, AVATAR_COLORS, SKINS, WORLDS, VERSION } from './config.js';
+import { DEFAULT_SETTINGS, AVATARS, AVATAR_COLORS, SKINS, WORLDS, VERSION, levelFor } from './config.js';
 
 const SCHEMA = 2;
 export const MAX_PROFILES = 8;
@@ -27,6 +27,7 @@ export function normalize(p) {
   const worldIds = WORLDS.filter((w) => w.available).map((w) => w.id);
   const unlockedSkins = [...new Set(['classic', ...(Array.isArray(pr.unlockedSkins) ? pr.unlockedSkins : [])])].filter((id) => skinIds.includes(id));
   const unlockedWorlds = [...new Set(['meadow', ...(Array.isArray(pr.unlockedWorlds) ? pr.unlockedWorlds : [])])].filter((id) => worldIds.includes(id));
+  const xp = Math.floor(pr.xp === undefined ? num(pr.totalFood) + num(pr.totalKills) * 10 : num(pr.xp));
   const settings = { ...DEFAULT_SETTINGS };
   if (p.settings && typeof p.settings === 'object') {
     for (const k of Object.keys(DEFAULT_SETTINGS)) {
@@ -52,9 +53,12 @@ export function normalize(p) {
       unlockedSkins,
       selectedSkin: unlockedSkins.includes(pr.selectedSkin) ? pr.selectedSkin : 'classic',
       unlockedWorlds,
-      selectedWorld: unlockedWorlds.includes(pr.selectedWorld) ? pr.selectedWorld : 'meadow',
+      selectedWorld: WORLDS.some((w) => w.id === pr.selectedWorld) ? pr.selectedWorld : 'meadow',
       achievements: cleanAch(pr.achievements),
       totalGems: Math.floor(num(pr.totalGems)),
+      // Erfahrung: alte Spielstände (vor Version 0.6) bekommen eine Schätzung aus ihren bisherigen Leistungen
+      xp,
+      level: Math.max(Math.floor(num(pr.level)) || 1, levelFor(xp)),
       powerups: Math.floor(num(pr.powerups)),
       coopRounds: Math.floor(num(pr.coopRounds)),
       dailyDays: Math.floor(num(pr.dailyDays)),

@@ -1,6 +1,6 @@
 // Zentrale Spiel-Konfiguration. Neue Schlangen, Welten und Avatare werden hier ergänzt.
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 export const GAME = {
   arena: 3600,          // Kantenlänge des quadratischen Spielfelds (Weltpixel)
@@ -71,6 +71,9 @@ export const SKINS = [
     desc: 'Nur für echte Schlangen-Schrecks: 25 Schlangen gefuttert.' },
   { id: 'unicorn',   name: 'Einhorn',      colors: ['#ffffff', '#ffd1ec', '#d6c4ff', '#c4f1ff'], stripe: 2, price: 0, reward: 'daily5', acc: 'unicorn', fx: ['shift', 'sparkle'],
     desc: 'Belohnung für 5 geschaffte Tages-Herausforderungen.' },
+  // Level-Schlange: wird mit Level 5 freigeschaltet (level = benötigtes Level)
+  { id: 'truck',     name: 'Brummi-LKW',   colors: ['#3a86ff', '#ff9f1c', '#2fae4a', '#b57cff'], cab: '#e8343b', stripe: 7, price: 0, level: 5, shape: 'truck', fx: ['trail'], trail: ['#d5dbe0', '#b8c1c9', '#eef1f4'], trailShape: 'smoke',
+    desc: 'Tröööt! Ein Laster mit Anhänger. Ab Level 5.' },
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
@@ -79,7 +82,7 @@ export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 // season: Monate (1–12), in denen die Welt als "passend zur Jahreszeit" markiert wird
 export const WORLDS = [
   {
-    id: 'meadow', name: 'Blumenwiese', available: true, tile: 'grass', desc: 'Bunte Wiese mit Blumen, Pilzen und Büschen.',
+    id: 'meadow', name: 'Blumenwiese', available: true, level: 1, tile: 'grass', desc: 'Bunte Wiese mit Blumen, Pilzen und Büschen.',
     ground: '#7fd45c', ground2: '#74ca52', tuft: '#5fb540', outside: '#3f8a35', fence: '#2f6e2a', fenceDash: 'rgba(255,255,255,0.35)',
     flowers: ['#ffffff', '#ffe066', '#ff8fb6', '#9fd8ff'],
     food: ['#ff5e7a', '#ffb13b', '#ffe24a', '#4fc3ff', '#b57cff', '#ff7ad9', '#ffffff'],
@@ -87,7 +90,23 @@ export const WORLDS = [
     look: 'linear-gradient(135deg,#8fe06a,#3fae45)',
   },
   {
-    id: 'halloween', name: 'Halloween', available: true, tile: 'spooky', desc: 'Kürbisse, freundliche Geister und Glühwürmchen in der Dämmerung.',
+    id: 'beach', name: 'Sonnenstrand', available: true, level: 3, tile: 'sand', desc: 'Warmer Sand, Palmen, Muscheln und Sandburgen.',
+    ground: '#f6dea0', ground2: '#f1d590', tuft: '#e2c27a', outside: '#3cb8e6', fence: '#2a93c9', fenceDash: 'rgba(255,255,255,0.8)',
+    flowers: ['#ffffff', '#ffb3c7', '#ffe0a8'],
+    food: ['#ff5e7a', '#ffb13b', '#4fc3ff', '#7dffb0', '#ff7ad9', '#ffffff'],
+    decor: ['palm', 'sandcastle', 'umbrella', 'shell'], bigFood: 'melon', ambient: null,
+    look: 'linear-gradient(135deg,#ffe08a,#3cb8e6)',
+  },
+  {
+    id: 'jungle', name: 'Dschungel', available: true, level: 6, tile: 'jungle', desc: 'Riesige Blätter, Bananen, Papageien und bunte Blüten.',
+    ground: '#4e9a3c', ground2: '#489236', tuft: '#3a7d2c', outside: '#245a22', fence: '#6b4a2b', fenceDash: 'rgba(255,220,120,0.6)',
+    flowers: ['#ff4d6d', '#ffb13b', '#ff7ad9', '#ffe14d'],
+    food: ['#ffe14d', '#ff4d6d', '#ff9f1c', '#b57cff', '#4fc3ff', '#7dffb0'],
+    decor: ['fern', 'parrot', 'banana', 'hibiscus'], bigFood: 'banana', ambient: 'butterflies', bob: ['parrot'],
+    look: 'linear-gradient(135deg,#7bd35a,#245a22)',
+  },
+  {
+    id: 'halloween', name: 'Halloween', available: true, when: { from: [10, 1], to: [11, 10] }, tile: 'spooky', desc: 'Kürbisse, freundliche Geister und Glühwürmchen in der Dämmerung.',
     ground: '#3f6150', ground2: '#3a5a4a', tuft: '#2c4a3b', outside: '#1d1830', fence: '#4b3570', fenceDash: 'rgba(255,170,60,0.5)',
     flowers: ['#ff8a1f', '#c0392b', '#f1c40f', '#8e5a2b'],
     food: ['#ff8a1f', '#b57cff', '#9dff5a', '#ffe14d', '#ff5ea8'],
@@ -96,7 +115,7 @@ export const WORLDS = [
     look: 'linear-gradient(135deg,#ff8a1f,#45305c)',
   },
   {
-    id: 'xmas', name: 'Weihnachten', available: true, tile: 'snow', desc: 'Schnee, Tannenbäume, Schneemänner und Geschenke.',
+    id: 'xmas', name: 'Weihnachten', available: true, when: { from: [12, 1], to: [1, 6] }, tile: 'snow', desc: 'Schnee, Tannenbäume, Schneemänner und Geschenke.',
     ground: '#eef6ff', ground2: '#e4eefa', tuft: '#c9dcf0', outside: '#8fb6dc', fence: '#8b5a2b', fenceDash: 'rgba(255,255,255,0.9)',
     flowers: ['#e8343b', '#2fae4a'],
     food: ['#e8343b', '#ffcf3f', '#2fae4a', '#3a86ff', '#b57cff', '#ff7ad9'],
@@ -104,7 +123,7 @@ export const WORLDS = [
     look: 'linear-gradient(135deg,#bfe6ff,#e8343b)',
   },
   {
-    id: 'easter', name: 'Ostern', available: true, tile: 'spring', desc: 'Frühlingswiese mit Ostereiern, Tulpen und Hasen.',
+    id: 'easter', name: 'Ostern', available: true, when: { easter: [-21, 14] }, tile: 'spring', desc: 'Frühlingswiese mit Ostereiern, Tulpen und Hasen.',
     ground: '#9be37a', ground2: '#90d86f', tuft: '#74c257', outside: '#5aa84f', fence: '#f2d7a6', fenceDash: 'rgba(255,255,255,0.9)',
     flowers: ['#ffb3d9', '#b3e6ff', '#fff3a3', '#d9b3ff', '#ffffff'],
     food: ['#ff8fc7', '#7fd1ff', '#ffe066', '#b98cff', '#7dffb0', '#ffb36b'],
@@ -113,7 +132,45 @@ export const WORLDS = [
   },
 ];
 export const worldById = (id) => WORLDS.find((w) => w.id === id && w.available) || WORLDS[0];
-export const seasonalWorld = (month = new Date().getMonth() + 1) => WORLDS.find((w) => w.available && w.season?.includes(month));
+
+// ---------- Jahreszeiten: Themenwelten gibt es nur zur passenden Zeit ----------
+// Ostersonntag (Gaußsche Osterformel, gregorianisch)
+export function easterDate(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
+}
+const DAY = 86400000;
+const atDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+// Zeitraum [Start, Ende] der Saison, die das Datum enthält – oder die nächste kommende
+export function seasonRange(w, now = new Date()) {
+  if (!w.when) return null;
+  const today = atDay(now);
+  for (const y of [today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1]) {
+    let a, b;
+    if (w.when.easter) {
+      const e = easterDate(y);
+      a = new Date(e.getTime() + w.when.easter[0] * DAY); b = new Date(e.getTime() + w.when.easter[1] * DAY);
+    } else {
+      const [fm, fd] = w.when.from, [tm, td] = w.when.to;
+      a = new Date(y, fm - 1, fd); b = new Date(tm < fm ? y + 1 : y, tm - 1, td);
+    }
+    if (today <= b) return [atDay(a), atDay(b)];
+  }
+  return null;
+}
+export const inSeason = (w, now = new Date()) => { const r = seasonRange(w, now); return !!r && atDay(now) >= r[0]; };
+export const seasonalWorld = (now = new Date()) => WORLDS.find((w) => w.when && inSeason(w, now));
+
+// ---------- Level ----------
+// Erfahrung (XP) = alle Punkte aus allen Runden. Level 2 ab 100 XP, Level 3 ab 300, Level 4 ab 600, …
+export const xpForLevel = (l) => 50 * (l - 1) * l;
+export function levelFor(xp) { let l = 1; while (xpForLevel(l + 1) <= xp && l < 99) l++; return l; }
+
+// Ist eine Welt für dieses Profil spielbar? Normale Welten nach Level, Themenwelten nach Jahreszeit.
+export const worldOpen = (w, level, now = new Date()) => (w.when ? inSeason(w, now) : level >= (w.level || 1));
 
 export const AVATARS = ['🐸', '🦊', '🐼', '🐯', '🦁', '🐵', '🐨', '🐰', '🦄', '🐲', '🐙', '🦖', '🐧', '🐶', '🐱', '🦉'];
 export const AVATAR_COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#9775fa', '#f783ac', '#20c997'];

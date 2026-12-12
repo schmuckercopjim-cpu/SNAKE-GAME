@@ -1,7 +1,9 @@
 // Erfolge (Abzeichen) und tägliche Ziele.
 // Alles wird nur lokal im Profil gespeichert. Belohnungen sind feste Edelstein-Beträge –
 // kein Zufall, keine Lootboxen.
-import { SKINS } from './config.js';
+import { SKINS, WORLDS, levelFor } from './config.js';
+
+export const LEVEL_GEMS = 10; // Edelsteine pro Level-Aufstieg
 
 export const ACHIEVEMENTS = [
   { id: 'round1',   icon: '🐣', name: 'Erste Runde',        text: 'Spiele deine erste Runde',          goal: 1,    gems: 5,  val: (v) => v.gamesPlayed },
@@ -18,7 +20,7 @@ export const ACHIEVEMENTS = [
   { id: 'food1000', icon: '🍏', name: 'Vielfraß',           text: 'Friss 1000 Kugeln',                 goal: 1000, gems: 20, val: (v) => v.totalFood },
   { id: 'gems100',  icon: '💎', name: 'Edelstein-Sammler',  text: 'Sammle 100 Edelsteine im Spielfeld', goal: 100, gems: 20, val: (v) => v.totalGems },
   { id: 'power10',  icon: '⚡', name: 'Power-Schlange',     text: 'Sammle 10 Power-ups',               goal: 10,   gems: 15, val: (v) => v.powerups },
-  { id: 'worlds4',  icon: '🌍', name: 'Weltreisender',      text: 'Spiele in allen 4 Welten',          goal: 4,    gems: 25, val: (v) => v.worldsPlayed.length },
+  { id: 'worlds4',  icon: '🌍', name: 'Weltreisender',      text: 'Spiele in 3 verschiedenen Welten',  goal: 3,    gems: 25, val: (v) => v.worldsPlayed.length },
   { id: 'coop1',    icon: '🤝', name: 'Teamwork',           text: 'Spiele eine Runde zu zweit',        goal: 1,    gems: 10, val: (v) => v.coopRounds },
   { id: 'shop1',    icon: '🛒', name: 'Neuer Look',         text: 'Schalte eine neue Schlange frei',   goal: 2,    gems: 10, val: (v) => v.unlockedSkins.length },
   { id: 'daily5',   icon: '🦄', name: 'Fleißig jeden Tag',  text: 'Schaffe an 5 Tagen alle Tagesziele', goal: 5,  gems: 30, val: (v) => v.dailyDays },
@@ -96,6 +98,7 @@ function virtual(pr, st) {
     totalKills: pr.totalKills + (st.kills || 0),
     totalFood: pr.totalFood + Math.floor(st.food || 0),
     totalGems: pr.totalGems + (st.gems || 0),
+    xp: pr.xp + (st.score || 0),
     powerups: pr.powerups + (st.powerups || 0),
   };
 }
@@ -122,6 +125,18 @@ export function check(p, st = null) {
     out.push({ kind: 'bonus', icon: '🎁', name: 'Alle Tagesziele!', text: 'Extra-Belohnung für heute', gems: DAILY_BONUS });
   }
   const v = virtual(pr, st);
+  // Level-Aufstieg: neue Welten und die LKW-Schlange
+  // (ältere Spielstände: schon erreichte Level-Schlangen nachträglich freischalten)
+  for (const sk of SKINS) if (sk.level && sk.level <= pr.level && !pr.unlockedSkins.includes(sk.id)) pr.unlockedSkins.push(sk.id);
+  const lvl = levelFor(v.xp);
+  while (pr.level < lvl) {
+    pr.level++;
+    pr.gems += LEVEL_GEMS;
+    const news = [...WORLDS.filter((w) => !w.when && w.level === pr.level).map((w) => `Neue Welt: ${w.name}`)];
+    let skin = null;
+    for (const sk of SKINS) if (sk.level === pr.level && !pr.unlockedSkins.includes(sk.id)) { pr.unlockedSkins.push(sk.id); skin = sk; }
+    out.push({ kind: 'level', icon: '⬆️', name: `Level ${pr.level}!`, text: news.join(' · ') || 'Weiter so!', gems: LEVEL_GEMS, skin });
+  }
   for (const a of ACHIEVEMENTS) {
     if (pr.achievements[a.id] || a.val(v) < a.goal) continue;
     pr.achievements[a.id] = Date.now();
