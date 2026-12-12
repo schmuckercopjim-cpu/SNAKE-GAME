@@ -456,3 +456,42 @@ export function powerBubble(p) {
   cache.set(key, c);
   return c;
 }
+
+// ---------- Werkstatt: Körpersegmente in verschiedenen Formen (zeigen nach +x = Richtung Kopf) ----------
+export function shapeSeg(shape, color) {
+  const key = 'sh' + shape + color;
+  if (cache.has(key)) return cache.get(key);
+  const S = 64, c = canvas(S, S), x = c.getContext('2d');
+  const grad = () => { const g = x.createLinearGradient(8, 8, 56, 56); g.addColorStop(0, shade(color, 0.5)); g.addColorStop(0.45, color); g.addColorStop(1, shade(color, -0.35)); return g; };
+  x.lineJoin = 'round';
+  if (shape === 'square') {
+    x.beginPath(); x.roundRect ? x.roundRect(5, 5, 54, 54, 13) : x.rect(5, 5, 54, 54);
+    x.fillStyle = grad(); x.fill();
+    x.strokeStyle = shade(color, -0.45); x.lineWidth = 3; x.stroke();
+    x.fillStyle = 'rgba(255,255,255,0.35)'; x.beginPath(); x.roundRect ? x.roundRect(12, 11, 22, 10, 5) : x.rect(12, 11, 22, 10); x.fill();
+  } else if (shape === 'dragon') {
+    // Rückenstacheln zu beiden Seiten, nach hinten geneigt
+    x.fillStyle = shade(color, -0.4);
+    x.beginPath(); x.moveTo(44, 16); x.lineTo(24, 16); x.lineTo(10, 1); x.closePath(); x.fill();
+    x.beginPath(); x.moveTo(44, 48); x.lineTo(24, 48); x.lineTo(10, 63); x.closePath(); x.fill();
+    x.drawImage(ball(color, 64), 9, 9, 46, 46);
+    // Schuppen
+    x.strokeStyle = shade(color, 0.45); x.lineWidth = 3; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(40, 20); x.quadraticCurveTo(27, 32, 40, 44); x.stroke();
+    x.strokeStyle = shade(color, -0.3); x.lineWidth = 2;
+    x.beginPath(); x.moveTo(31, 24); x.quadraticCurveTo(21, 32, 31, 40); x.stroke();
+  } else if (shape === 'star') {
+    x.beginPath();
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, rr = i % 2 ? 13 : 30; x.lineTo(32 + Math.cos(a) * rr, 32 + Math.sin(a) * rr); }
+    x.closePath(); x.fillStyle = grad(); x.fill(); x.strokeStyle = shade(color, -0.45); x.lineWidth = 2.5; x.stroke();
+  } else if (shape === 'heart') {
+    // Herz, Spitze nach hinten (Richtung Schwanz)
+    x.save(); x.translate(32, 32); x.rotate(Math.PI / 2);
+    x.beginPath(); x.moveTo(0, 26); x.bezierCurveTo(-34, 4, -22, -28, 0, -12); x.bezierCurveTo(22, -28, 34, 4, 0, 26); x.closePath();
+    x.restore();
+    x.fillStyle = grad(); x.fill(); x.strokeStyle = shade(color, -0.45); x.lineWidth = 2.5; x.stroke();
+    x.fillStyle = 'rgba(255,255,255,0.4)'; x.beginPath(); x.ellipse(40, 22, 6, 4, -0.6, 0, 7); x.fill();
+  }
+  cache.set(key, c);
+  return c;
+}

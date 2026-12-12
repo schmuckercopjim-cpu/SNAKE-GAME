@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.7.1)**
+**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.8.0)**
 
 ▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
 
@@ -84,6 +84,19 @@ Erfolge ploppen schon mitten im Spiel auf.
 +25 💎 extra. Fortschritt zählt über alle Runden des Tages. Alle Belohnungen sind fest – kein Glücksspiel.
 
 ---
+
+## 🎨 Schlangen-Werkstatt (ab Level 10)
+
+Unter **„Meine Schlangen“ → „🎨 Schlangen-Werkstatt“** baut man seine ganz eigene Schlange – mit Live-Vorschau,
+die man in drei Größen „wachsen lassen“ kann:
+
+* **Kopf-Farbe** (18 Farben) und **bis zu 3 Körper-Farben** mit 4 Streifen-Breiten
+* **Form der Körperteile:** ⚪ rund · 🟦 eckig · 🐉 Drache (Schuppen mit Stacheln) · ⭐ Sterne · 💗 Herzen –
+  die Formen drehen sich mit der Schlange mit und wachsen mit ihr
+* **Augen:** normal, groß & süß, coole Sonnenbrille, fröhlich, Drachenaugen
+* **Hut/Accessoire** von den eigenen Schlangen (Krone, Hörner, Hasenohren …), **Effekt** (Glitzer, Sterne,
+  wandernde Farben, Glanz) und **Dicke**
+* 🎲 Zufalls-Knopf, eigener Name. Jedes Profil hat seine eigene Werkstatt-Schlange; sie steckt auch in jeder Sicherung.
 
 ## Level, Welten & LKW (Version 0.6)
 

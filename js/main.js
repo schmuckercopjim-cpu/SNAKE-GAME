@@ -2,7 +2,7 @@
 // Die Spiel-Engine wird erst beim Tippen auf "Spielen" nachgeladen – so startet die App schneller.
 import * as store from './storage.js';
 import * as P from './profiles.js';
-import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, DIFFICULTY, POWERUPS, COOP_TIME, skinById, worldById, seasonRange, worldOpen, xpForLevel, VERSION } from './config.js';
+import { AVATARS, AVATAR_COLORS, SKINS, WORLDS, DIFFICULTY, POWERUPS, COOP_TIME, CUSTOM, DEFAULT_CUSTOM, ACC_NAMES, customSkin, skinById, worldById, seasonRange, worldOpen, xpForLevel, VERSION } from './config.js';
 import * as A from './achievements.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
@@ -151,6 +151,9 @@ function confirmDelete(p) {
   };
 }
 
+// Schlange zu einer ID – 'custom' ist die selbst gebaute Schlange aus der Werkstatt
+const skinOf = (id, p = current) => (id === 'custom' && p?.progress.custom ? customSkin(p.progress.custom, p.id) : skinById(id));
+
 // ---------- Level & Welten-Freischaltung ----------
 const fmtDay = (d) => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 const isOpen = (w, p = current) => worldOpen(w, p.progress.level);
@@ -222,6 +225,7 @@ const PAGES = {
   rewards: { title: 'Belohnungen', html: rewardsHtml },
   achievements: { title: 'Erfolge', html: achievementsHtml, bind: drawPreviews },
   backup: { title: 'Spielstände sichern', html: backupHtml, bind: bindBackup },
+  workshop: { title: 'Schlangen-Werkstatt', html: workshopHtml, bind: bindWorkshop },
   install: { title: 'Als App installieren', html: installHtml, bind: bindInstall },
 };
 
@@ -336,7 +340,8 @@ function bindShop() {
 }
 
 function useSkin(id, page) {
-  if (!current.progress.unlockedSkins.includes(id)) return;
+  if (id === 'ws') { audio.play('click'); openWorkshop(); return; }
+  if (!current.progress.unlockedSkins.includes(id) && !(id === 'custom' && current.progress.custom)) return;
   current.progress.selectedSkin = id;
   P.save(current);
   audio.play('click');
@@ -379,7 +384,14 @@ function confirmBuy(skin) {
 function mySnakesHtml() {
   const pr = current.progress;
   const mine = SKINS.filter((s) => pr.unlockedSkins.includes(s.id));
-  return `<div class="cards">${mine.map((s) => `
+  const open = pr.level >= CUSTOM.level;
+  const ws = `<div class="scard ws-card" data-skin-card="ws"><span class="big-ic">🎨</span><b>Schlangen-Werkstatt</b>
+      <small class="desc">${open ? 'Baue deine eigene Schlange: Farben, Kopf, Form, Augen …' : 'Baue deine eigene Schlange – ab Level ' + CUSTOM.level + '.'}</small>
+      <span class="tag ${open ? 'ok' : 'lock'}">${open ? (pr.custom ? '✏️ Bearbeiten' : '✨ Jetzt bauen') : `🔒 Ab Level ${CUSTOM.level} (du: ${pr.level})`}</span></div>`;
+  const own = pr.custom ? `<div class="scard ${pr.selectedSkin === 'custom' ? 'sel' : ''}" data-skin-card="custom">
+      <canvas width="300" height="150" data-skin="custom"></canvas><b>🎨 ${esc(pr.custom.name)}</b>
+      ${pr.selectedSkin === 'custom' ? '<span class="tag ok">✔ Ausgewählt</span>' : '<span class="tag">Antippen zum Wählen</span>'}</div>` : '';
+  return `<div class="cards">${ws}${own}${mine.map((s) => `
     <div class="scard ${s.id === pr.selectedSkin ? 'sel' : ''}" data-skin-card="${s.id}">
       <canvas width="300" height="150" data-skin="${s.id}"></canvas><b>${esc(s.name)}</b>
       ${s.id === pr.selectedSkin ? '<span class="tag ok">✔ Ausgewählt</span>' : '<span class="tag">Antippen zum Wählen</span>'}
@@ -508,11 +520,124 @@ function earnedHtml(list) {
     <small>${esc(g.text)}${g.skin ? ` · Neue Schlange: <b>${esc(g.skin.name)}</b>!` : ''}</small><em>+${g.gems} 💎</em></div>`).join('')}</div>`;
 }
 
+// ---------- Schlangen-Werkstatt (ab Level 10) ----------
+let draft = null;      // Entwurf, der gerade bearbeitet wird
+let wsSlot = 0;        // welche Körperfarbe gerade gewählt wird
+let wsGrow = 1;        // Vorschaugröße: 0 klein, 1 mittel, 2 groß
+const WS_GROW = [{ n: 10, r: 13, len: 150, amp: 16 }, { n: 22, r: 18, len: 360, amp: 26 }, { n: 40, r: 25, len: 470, amp: 34 }];
+const WS_RANDOM_NAMES = ['Blitzi', 'Zackenzahn', 'Glitzerzunge', 'Kringelkönig', 'Funkelwurm', 'Schuppi', 'Turbo-Tom', 'Sternchen'];
+
+function openWorkshop() {
+  draft = JSON.parse(JSON.stringify(current.progress.custom || DEFAULT_CUSTOM));
+  wsSlot = 0;
+  openPage('workshop');
+}
+
+function ownedAccs() {
+  const set = new Set();
+  for (const s of SKINS) if (s.acc && current.progress.unlockedSkins.includes(s.id)) set.add(s.acc);
+  return [...set];
+}
+
+function workshopHtml() {
+  const pr = current.progress;
+  if (pr.level < CUSTOM.level) {
+    return `<div class="panel" style="text-align:center"><span style="font-size:60px">🔒🎨</span>
+      <h3>Die Werkstatt öffnet bei Level ${CUSTOM.level}</h3>
+      <p>Hier kannst du bald deine ganz eigene Schlange bauen: Kopf-Farbe, Körper-Farben, runde, eckige oder
+         Drachen-Schuppen, Sterne oder Herzen, verschiedene Augen und Hüte.</p>${xpHtml(current)}</div>`;
+  }
+  if (!draft) draft = JSON.parse(JSON.stringify(pr.custom || DEFAULT_CUSTOM));
+  return `<div class="workshop"><div class="panel ws-prev"><canvas id="ws-canvas" width="560" height="200"></canvas>
+      <div class="row2"><input id="ws-name" maxlength="14" value="${esc(draft.name)}" placeholder="Name" autocomplete="off" autocorrect="off" spellcheck="false">
+        <div class="seg" id="ws-grow">${['Klein', 'Mittel', 'Groß'].map((t, i) => `<button data-grow="${i}" class="${wsGrow === i ? 'sel' : ''}">${t}</button>`).join('')}</div></div></div>
+    <div class="panel" id="ws-ctrl">${wsControls()}</div></div>`;
+}
+
+function wsControls() {
+  const d = draft;
+  const pal = (key, cur) => `<div class="pal">${CUSTOM.palette.map((c) => `<button data-${key}="${c}" style="--c:${c}" class="${cur === c ? 'sel' : ''}" aria-label="Farbe"></button>`).join('')}</div>`;
+  const opts = (key, list, cur) => `<div class="opts">${list.map(([v, t, ic]) => `<button data-o="${key}" data-v="${v}" class="${cur === v ? 'sel' : ''}"><span>${ic}</span>${t}</button>`).join('')}</div>`;
+  const accs = [['', 'Keins', '🚫'], ...ownedAccs().map((a) => [a, ACC_NAMES[a].slice(ACC_NAMES[a].indexOf(' ') + 1), ACC_NAMES[a].split(' ')[0]])];
+  return `<h4>🙂 Kopf-Farbe</h4>${pal('head', d.head)}
+    <h4>🎨 Körper-Farben</h4>
+    <div class="slots">${[0, 1, 2].map((i) => {
+      const c = d.colors[i];
+      return `<button data-slot="${i}" class="${wsSlot === i ? 'sel' : ''} ${c ? '' : 'off'}"><i style="--c:${c || '#fff'}"></i>Farbe ${i + 1}</button>`;
+    }).join('')}${d.colors.length > 1 ? '<button data-slotdel>✕ Letzte Farbe weg</button>' : ''}</div>
+    ${pal('col', d.colors[wsSlot])}
+    <h4>〰️ Streifen-Breite</h4>${opts('stripe', [[1, 'Ganz schmal', '▫️'], [2, 'Schmal', '◽'], [3, 'Mittel', '◻️'], [4, 'Breit', '⬜']], d.stripe)}
+    <h4>🧩 Form der Körperteile</h4>${opts('shape', CUSTOM.shapes, d.shape)}
+    <h4>👀 Augen</h4>${opts('eyes', CUSTOM.eyes, d.eyes)}
+    <h4>🎩 Hut &amp; Accessoire <small style="font-weight:600">(von deinen Schlangen)</small></h4>${opts('acc', accs, d.acc)}
+    <h4>✨ Effekt</h4>${opts('fx', CUSTOM.fx, d.fx)}
+    <h4>📏 Dicke</h4>${opts('size', CUSTOM.sizes.map(([v, t]) => [v, t, v === 'thick' ? '🟢' : '🟩']), d.size)}
+    <div class="row" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px">
+      <button class="btn" id="ws-rnd">🎲 Zufall</button>
+      <button class="btn green" id="ws-save">✔ Speichern &amp; benutzen</button></div>`;
+}
+
+function bindWorkshop() {
+  if (!$('#ws-canvas')) return;
+  $('#ws-name').oninput = (e) => { draft.name = e.target.value.slice(0, 14); };
+  $$('[data-grow]').forEach((b) => b.onclick = () => {
+    wsGrow = +b.dataset.grow; $$('[data-grow]').forEach((x) => x.classList.toggle('sel', x === b)); audio.play('eat');
+  });
+  bindWsControls();
+  // Live-Vorschau
+  let last = 0;
+  const loop = (ts) => {
+    const c = $('#ws-canvas');
+    if (!c || !c.isConnected || document.hidden) return;
+    if (ts - last > 33) { last = ts; drawPreview(c, customSkin(draft, current.id), ts / 1000, { ...WS_GROW[wsGrow], cx: 280, cy: 100 }); }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+function bindWsControls() {
+  const box = $('#ws-ctrl');
+  const redraw = () => { box.innerHTML = wsControls(); bindWsControls(); audio.play('click'); };
+  $$('[data-head]', box).forEach((b) => b.onclick = () => { draft.head = b.dataset.head; redraw(); });
+  $$('[data-col]', box).forEach((b) => b.onclick = () => {
+    if (wsSlot > draft.colors.length) wsSlot = draft.colors.length;
+    draft.colors[wsSlot] = b.dataset.col; redraw();
+  });
+  $$('[data-slot]', box).forEach((b) => b.onclick = () => { wsSlot = Math.min(+b.dataset.slot, draft.colors.length); redraw(); });
+  $('[data-slotdel]', box)?.addEventListener('click', () => { draft.colors.pop(); wsSlot = Math.min(wsSlot, draft.colors.length - 1); redraw(); });
+  $$('[data-o]', box).forEach((b) => b.onclick = () => {
+    const k = b.dataset.o, v = b.dataset.v;
+    draft[k] = k === 'stripe' ? +v : v; redraw();
+  });
+  $('#ws-rnd', box).onclick = () => {
+    const r = (a) => a[Math.floor(Math.random() * a.length)];
+    const n = 1 + Math.floor(Math.random() * 3);
+    draft = { ...draft, head: r(CUSTOM.palette), colors: Array.from({ length: n }, () => r(CUSTOM.palette)), stripe: 1 + Math.floor(Math.random() * 4),
+      shape: r(CUSTOM.shapes)[0], eyes: r(CUSTOM.eyes)[0], fx: r(CUSTOM.fx)[0], acc: r(['', ...ownedAccs()]),
+      name: draft.name === DEFAULT_CUSTOM.name || WS_RANDOM_NAMES.includes(draft.name) ? r(WS_RANDOM_NAMES) : draft.name };
+    wsSlot = 0; $('#ws-name').value = draft.name; redraw();
+  };
+  $('#ws-save', box).onclick = async () => {
+    draft.name = ($('#ws-name').value.trim().replace(/\s+/g, ' ') || 'Meine Schlange').slice(0, 14);
+    current.progress.custom = JSON.parse(JSON.stringify(draft));
+    current.progress.selectedSkin = 'custom';
+    await P.save(current);
+    audio.play('win');
+    const m = openModal(`<div class="dialog celebrate"><h3>🎉 ${esc(draft.name)} ist fertig!</h3>
+      <canvas width="300" height="150" data-skin="custom" class="big-prev"></canvas>
+      <p>Deine eigene Schlange ist gespeichert und ausgewählt. Du kannst sie jederzeit in der Werkstatt ändern.</p>
+      <div class="row"><button class="btn" data-x>Weiter basteln</button><button class="btn green" id="ws-play">▶ Losspielen</button></div></div>`);
+    drawPreviews();
+    $('[data-x]', m).onclick = closeModal;
+    $('#ws-play', m).onclick = () => startGame(!!savedRound);
+  };
+}
+
 // Animierte Schlangenvorschau (Shop, Meine Schlangen, Kauf-Dialog). Läuft nur, solange sie sichtbar ist.
 let previewRaf = 0;
 function drawPreviews() {
   cancelAnimationFrame(previewRaf);
-  const items = $$('canvas[data-skin]').map((c) => [c, skinById(c.dataset.skin)]);
+  const items = $$('canvas[data-skin]').map((c) => [c, skinOf(c.dataset.skin)]);
   if (!items.length) return;
   let last = 0;
   const loop = (ts) => {
@@ -793,7 +918,7 @@ async function startGame(resume = false, setup = null) {
       members: members.map((p, i) => ({ profile: p, earned: [], prevBest: i === 0 && snap ? Math.min(+snap.prevBest || 0, p.progress.highscore) : p.progress.highscore })),
     };
     for (const p of members) if (!p.isGuest && !p.progress.worldsPlayed.includes(world.id)) p.progress.worldsPlayed.push(world.id);
-    const skins = members.map((p) => skinById(p.progress.selectedSkin));
+    const skins = members.map((p) => skinOf(p.progress.selectedSkin, p));
     // Gleiche Schlange bei beiden? Dann bekommt Spieler 2 für diese Runde andere Farben, damit man sich unterscheiden kann.
     if (mate && (mate.isGuest || skins[1].id === skins[0].id)) skins[1] = skinById(skins[0].id === 'ocean' ? 'berry' : 'ocean');
     game = new gameModule.Game({

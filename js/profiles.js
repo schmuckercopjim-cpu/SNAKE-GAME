@@ -2,7 +2,7 @@
 // Getrennt gespeichert: 1. dauerhafter Fortschritt (progress), 2. Einstellungen (settings),
 // 3. aktuelle Runde (eigener Speicherbereich "rounds", siehe storage.js).
 import * as store from './storage.js';
-import { DEFAULT_SETTINGS, AVATARS, AVATAR_COLORS, SKINS, WORLDS, VERSION, levelFor } from './config.js';
+import { DEFAULT_SETTINGS, AVATARS, AVATAR_COLORS, SKINS, WORLDS, VERSION, levelFor, CUSTOM, ACC_NAMES } from './config.js';
 
 const SCHEMA = 2;
 export const MAX_PROFILES = 8;
@@ -51,7 +51,8 @@ export function normalize(p) {
       totalKills: Math.floor(num(pr.totalKills)),
       playSeconds: Math.floor(num(pr.playSeconds)),
       unlockedSkins,
-      selectedSkin: unlockedSkins.includes(pr.selectedSkin) ? pr.selectedSkin : 'classic',
+      selectedSkin: unlockedSkins.includes(pr.selectedSkin) || (pr.selectedSkin === 'custom' && cleanCustom(pr.custom)) ? pr.selectedSkin : 'classic',
+      custom: cleanCustom(pr.custom),
       unlockedWorlds,
       selectedWorld: WORLDS.some((w) => w.id === pr.selectedWorld) ? pr.selectedWorld : 'meadow',
       achievements: cleanAch(pr.achievements),
@@ -66,6 +67,25 @@ export function normalize(p) {
       daily: cleanDaily(pr.daily),
     },
     settings,
+  };
+}
+
+// Eigene Werkstatt-Schlange prüfen – ungültige Werte werden ersetzt, nie ein Absturz
+const HEX = /^#[0-9a-f]{6}$/i;
+const ids = (list) => list.map((x) => x[0]);
+function cleanCustom(c) {
+  if (!c || typeof c !== 'object') return null;
+  const colors = (Array.isArray(c.colors) ? c.colors : []).filter((x) => HEX.test(x)).slice(0, 3);
+  return {
+    name: str(c.name, 14) || 'Meine Schlange',
+    head: HEX.test(c.head) ? c.head : '#ffd23f',
+    colors: colors.length ? colors : ['#3a86ff'],
+    stripe: [1, 2, 3, 4].includes(c.stripe) ? c.stripe : 2,
+    shape: ids(CUSTOM.shapes).includes(c.shape) ? c.shape : 'round',
+    eyes: ids(CUSTOM.eyes).includes(c.eyes) ? c.eyes : 'normal',
+    acc: c.acc in ACC_NAMES ? c.acc : '',
+    fx: ids(CUSTOM.fx).includes(c.fx) ? c.fx : 'none',
+    size: ids(CUSTOM.sizes).includes(c.size) ? c.size : 'normal',
   };
 }
 

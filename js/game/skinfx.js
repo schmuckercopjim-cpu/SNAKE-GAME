@@ -1,5 +1,5 @@
 // Aussehen und Animationen der Schlangen-Skins. Wird im Spiel UND in der Shop-Vorschau benutzt.
-import { ball } from './sprites.js';
+import { ball, shapeSeg } from './sprites.js';
 
 const has = (skin, fx) => !!skin.fx && skin.fx.includes(fx);
 
@@ -13,14 +13,36 @@ export function segColor(skin, i, t) {
 // Körper zeichnen (Schwanz zuerst, damit der Kopf oben liegt)
 export function drawBody(ctx, segs, r, skin, t, inView) {
   if (skin.shape === 'truck') return drawTruckBody(ctx, segs, r, skin, inView);
-  const n = segs.length, size = r * 2.15;
+  const n = segs.length, size = r * 2.15 * (skin.scale || 1);
+  const shape = skin.shape && skin.shape !== 'round' ? skin.shape : null;
+  // Gedrehte Formen: Transformation direkt berechnen (schneller als save/rotate/restore auf dem iPad)
+  const m = shape ? ctx.getTransform() : null;
+  // Sterne und Herzen nur an jedem 3. Körperteil – sonst überlappen sie so stark, dass man die Form nicht erkennt
+  const step = shape === 'star' || shape === 'heart' ? 3 : 1;
   for (let i = n - 1; i >= 0; i--) {
+    if (i > 0 && i % step) continue;
     const p = segs[i];
     if (inView && !inView(p.x, p.y, size)) continue;
     const k = i / n;
-    const sz = k > 0.7 ? size * (1 - (k - 0.7) * 1.4) : size;
-    ctx.drawImage(ball(segColor(skin, i, t)), p.x - sz / 2, p.y - sz / 2, sz, sz);
+    let sz = k > 0.7 ? size * (1 - (k - 0.7) * 1.4) : size;
+    const col = i === 0 && skin.head ? skin.head : segColor(skin, step > 1 ? Math.floor(i / step) : i, t);
+    // Kopf bei Stern/Herz rund, damit das Gesicht gut aussieht
+    const shp = i === 0 && (shape === 'star' || shape === 'heart') ? null : shape;
+    if (!shp) {
+      if (m) ctx.setTransform(m);
+      ctx.drawImage(ball(col), p.x - sz / 2, p.y - sz / 2, sz, sz);
+      continue;
+    }
+    if (shp === 'dragon') sz *= 1.3;
+    else if (shp === 'star' || shp === 'heart') sz *= 1.35;
+    const q = i > 0 ? segs[i - 1] : p, o = i > 0 ? p : (segs[1] || p);
+    const ang = i > 0 ? Math.atan2(q.y - o.y, q.x - o.x) : Math.atan2(p.y - o.y, p.x - o.x);
+    const c = Math.cos(ang), s = Math.sin(ang);
+    ctx.setTransform(m.a * c + m.c * s, m.b * c + m.d * s, -m.a * s + m.c * c, -m.b * s + m.d * c,
+      m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f);
+    ctx.drawImage(shapeSeg(shp, col), -sz / 2, -sz / 2, sz, sz);
   }
+  if (m) ctx.setTransform(m);
 }
 
 // ---------- LKW: bunte Anhänger mit Rädern ----------
@@ -87,7 +109,7 @@ function drawTruckCab(ctx, h, angle, look, r, skin) {
 // Kopf zeichnen: normales Gesicht oder LKW-Führerhaus
 export function drawHead(ctx, h, angle, look, r, skin) {
   if (skin.shape === 'truck') drawTruckCab(ctx, h, angle, look, r, skin);
-  else drawFace(ctx, h, angle, look, r);
+  else drawFace(ctx, h, angle, look, r * (skin.scale || 1), skin.eyes);
 }
 
 // Glitzern, Sterne, Glanzstreifen – nur wenige Zeichenbefehle, daher auch fürs iPad 6 ok.
@@ -132,14 +154,52 @@ function drawStar(ctx, x, y, s) {
 }
 
 // Augen mit Blickrichtung, Bäckchen
-export function drawFace(ctx, h, angle, look, r) {
+export function drawFace(ctx, h, angle, look, r, style = 'normal') {
   const dx = Math.cos(angle), dy = Math.sin(angle), px = -dy, py = dx;
   ctx.fillStyle = 'rgba(255,120,150,0.45)';
-  for (const sgn of [-1, 1]) {
+  if (style !== 'cool' && style !== 'dragon') for (const sgn of [-1, 1]) {
     ctx.beginPath(); ctx.arc(h.x + dx * r * 0.05 + px * r * 0.68 * sgn, h.y + dy * r * 0.05 + py * r * 0.68 * sgn, r * 0.22, 0, 6.29); ctx.fill();
   }
   const lx = Math.cos(look) * r * 0.13, ly = Math.sin(look) * r * 0.13;
+  const eye = (sgn, side = 0.42) => [h.x + dx * r * 0.38 + px * r * side * sgn, h.y + dy * r * 0.38 + py * r * side * sgn];
+  if (style === 'cool') {
+    // Sonnenbrille
+    ctx.strokeStyle = '#1d1d2b'; ctx.lineWidth = r * 0.1;
+    const [ax, ay] = eye(-1), [bx, by] = eye(1);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    for (const [ex, ey] of [[ax, ay], [bx, by]]) {
+      ctx.fillStyle = '#1d1d2b'; ctx.beginPath(); ctx.ellipse(ex, ey, r * 0.3, r * 0.4, angle, 0, 6.29); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(ex + dx * r * 0.08 - px * r * 0.1, ey + dy * r * 0.08 - py * r * 0.1, r * 0.07, r * 0.14, angle, 0, 6.29); ctx.fill();
+    }
+    return;
+  }
+  if (style === 'happy') {
+    ctx.strokeStyle = '#1d1d2b'; ctx.lineWidth = r * 0.12; ctx.lineCap = 'round';
+    for (const sgn of [-1, 1]) { const [ex, ey] = eye(sgn); ctx.beginPath(); ctx.arc(ex - dx * r * 0.08, ey - dy * r * 0.08, r * 0.22, angle - 1.3, angle + 1.3); ctx.stroke(); }
+    return;
+  }
+  if (style === 'dragon') {
+    for (const sgn of [-1, 1]) {
+      const [ex, ey] = eye(sgn);
+      ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(ex, ey, r * 0.34, 0, 6.29); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,70,0,0.6)'; ctx.lineWidth = r * 0.06; ctx.stroke();
+      ctx.fillStyle = '#1d1d2b'; ctx.beginPath(); ctx.ellipse(ex + lx * 0.7, ey + ly * 0.7, r * 0.07, r * 0.25, angle, 0, 6.29); ctx.fill();
+    }
+    return;
+  }
+  const big = style === 'big';
+  const er = big ? 0.47 : 0.36, pr = big ? 0.27 : 0.19;
   for (const sgn of [-1, 1]) {
+    if (big) {
+      const [ex, ey] = eye(sgn, 0.46);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, ey, r * er, 0, 6.29); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = r * 0.06; ctx.stroke();
+      ctx.fillStyle = '#1d1d2b'; ctx.beginPath(); ctx.arc(ex + lx, ey + ly, r * pr, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ex + lx - r * 0.09, ey + ly - r * 0.09, r * 0.1, 0, 6.29); ctx.fill();
+      ctx.beginPath(); ctx.arc(ex + lx + r * 0.08, ey + ly + r * 0.08, r * 0.05, 0, 6.29); ctx.fill();
+      continue;
+    }
     const ex = h.x + dx * r * 0.38 + px * r * 0.42 * sgn, ey = h.y + dy * r * 0.38 + py * r * 0.42 * sgn;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(ex, ey, r * 0.36, 0, 6.29); ctx.fill();
@@ -250,15 +310,15 @@ export function trailParticle(skin, x, y) {
 }
 
 // Kleine Vorschau-Schlange für Shop und "Meine Schlangen" – bewegt sich, wenn animate = true
-export function drawPreview(canvas, skin, t) {
+export function drawPreview(canvas, skin, t, opts = {}) {
   const x = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   x.clearRect(0, 0, W, H);
-  const n = 16, r = 15;
+  const n = opts.n || 16, r = opts.r || 15, len = opts.len || 205, cx = opts.cx || 147, cy = opts.cy || 92;
   const segs = [];
   for (let i = 0; i < n; i++) {
     const k = i / (n - 1);
-    segs.push({ x: 250 - k * 205, y: 92 + Math.sin(k * 5.2 - t * 4) * 24 * Math.min(1, k * 2 + 0.25) });
+    segs.push({ x: cx + len / 2 - k * len, y: cy + Math.sin(k * 5.2 - t * 4) * (opts.amp || 24) * Math.min(1, k * 2 + 0.25) });
   }
   // kleine Spur in der Vorschau
   if (skin.trail) {

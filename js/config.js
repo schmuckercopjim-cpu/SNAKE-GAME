@@ -1,6 +1,6 @@
 // Zentrale Spiel-Konfiguration. Neue Schlangen, Welten und Avatare werden hier ergänzt.
 
-export const VERSION = '0.7.1';
+export const VERSION = '0.8.0';
 
 export const GAME = {
   arena: 3600,          // Kantenlänge des quadratischen Spielfelds (Weltpixel)
@@ -77,6 +77,30 @@ export const SKINS = [
     desc: 'Tröööt! Ein Laster mit Anhänger. Ab Level 5.' },
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
+
+// ---------- Schlangen-Werkstatt: eigene Schlange bauen (ab Level 10) ----------
+export const CUSTOM = {
+  level: 10,
+  palette: ['#ff4d6d', '#ff8fb6', '#ff9f1c', '#ffd23f', '#fff36b', '#8af06a', '#2fae4a', '#20c9a6',
+    '#7fd1ff', '#3a86ff', '#1d4ed8', '#b57cff', '#7b2cbf', '#ffffff', '#9aa5b1', '#2d2d3a', '#8b5a2b', '#ffd1a1'],
+  shapes: [['round', 'Rund', '⚪'], ['square', 'Eckig', '🟦'], ['dragon', 'Drache', '🐉'], ['star', 'Stern', '⭐'], ['heart', 'Herz', '💗']],
+  eyes: [['normal', 'Normal', '👀'], ['big', 'Groß & süß', '🥺'], ['cool', 'Coole Brille', '😎'], ['happy', 'Fröhlich', '😊'], ['dragon', 'Drachenaugen', '🐲']],
+  fx: [['none', 'Keiner', '–'], ['sparkle', 'Glitzer', '✨'], ['stars', 'Sterne', '⭐'], ['shift', 'Farben wandern', '🌈'], ['shine', 'Glanz', '💫']],
+  sizes: [['normal', 'Normal', 1], ['thick', 'Dick', 1.18]],
+};
+export const DEFAULT_CUSTOM = { name: 'Meine Schlange', head: '#ffd23f', colors: ['#3a86ff', '#7fd1ff'], stripe: 2, shape: 'round', eyes: 'normal', acc: '', fx: 'none', size: 'normal' };
+// Aus den Werkstatt-Einstellungen eine "Skin" machen, die das Spiel zeichnen kann
+export function customSkin(c, ownerId = 'x') {
+  c = c || DEFAULT_CUSTOM;
+  return {
+    id: 'custom-' + ownerId, custom: true, name: c.name || 'Meine Schlange', colors: c.colors.length ? c.colors : ['#3a86ff'],
+    head: c.head, stripe: c.stripe, shape: c.shape, eyes: c.eyes, acc: c.acc || undefined,
+    fx: c.fx && c.fx !== 'none' ? [c.fx] : undefined, scale: (CUSTOM.sizes.find((s) => s[0] === c.size) || CUSTOM.sizes[0])[2],
+  };
+}
+// Accessoires, die man in der Werkstatt aufsetzen darf: die der eigenen Schlangen
+export const ACC_NAMES = { crown: '👑 Krone', santa: '🎅 Mütze', witch: '🧙 Hexenhut', bunny: '🐰 Hasenohren', antenna: '📡 Antennen',
+  flame: '🔥 Flamme', crystal: '💎 Kristall', leaf: '🍃 Blatt', horns: '🐲 Hörner', unicorn: '🦄 Einhorn' };
 
 // Themenwelten. Neue Welt = neuer Eintrag hier (+ Deko-Grafiken in sprites.js, Musik in music.js).
 // tile: Bodenart · decor: Deko-Grafiken · bigFood: Grafik für große Futterstücke · ambient: Wetter/Stimmung

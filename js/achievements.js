@@ -1,7 +1,7 @@
 // Erfolge (Abzeichen) und tägliche Ziele.
 // Alles wird nur lokal im Profil gespeichert. Belohnungen sind feste Edelstein-Beträge –
 // kein Zufall, keine Lootboxen.
-import { SKINS, WORLDS, levelFor } from './config.js';
+import { SKINS, WORLDS, CUSTOM, levelFor } from './config.js';
 
 export const LEVEL_GEMS = 10; // Edelsteine pro Level-Aufstieg
 
@@ -133,6 +133,7 @@ export function check(p, st = null) {
     pr.level++;
     pr.gems += LEVEL_GEMS;
     const news = [...WORLDS.filter((w) => !w.when && w.level === pr.level).map((w) => `Neue Welt: ${w.name}`)];
+    if (pr.level === CUSTOM.level) news.push('Schlangen-Werkstatt: Baue deine eigene Schlange!');
     let skin = null;
     for (const sk of SKINS) if (sk.level === pr.level && !pr.unlockedSkins.includes(sk.id)) { pr.unlockedSkins.push(sk.id); skin = sk; }
     out.push({ kind: 'level', icon: '⬆️', name: `Level ${pr.level}!`, text: news.join(' · ') || 'Weiter so!', gems: LEVEL_GEMS, skin });
