@@ -2,9 +2,11 @@
 
 Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung.
 
-**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.9.0)**
+**Stand: Phase 6 – fertige App: offline spielbar, App-Symbol, sichere Updates (Version 0.9.1)**
 
 ▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
+
+🐾 **Zweites Spiel im selben Repo:** [Die Pfoten-Patrouille](https://schmuckercopjim-cpu.github.io/SNAKE-GAME/pfoten-patrouille/) – Comic-Jump'n'Run (Ordner `pfoten-patrouille/`)
 
 ---
 
