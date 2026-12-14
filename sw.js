@@ -59,8 +59,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Das zweite Spiel im Unterordner hat einen eigenen Service Worker – nicht abfangen.
-  if (url.pathname.includes('/pfoten-patrouille/')) return;
+  // Die Pfoten-Patrouille (2D und 3D) in den Unterordnern hat eigene Service Worker – nicht abfangen.
+  if (url.pathname.includes('/pfoten-patrouille')) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // Seitenaufruf (auch mit ?… oder #…): immer die gespeicherte Startseite

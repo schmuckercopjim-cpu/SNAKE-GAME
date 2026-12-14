@@ -7,6 +7,7 @@ Ein eigenes, werbefreies und kinderfreundliches Schlangenspiel für das iPad –
 ▶ **Spielen:** https://schmuckercopjim-cpu.github.io/SNAKE-GAME/
 
 🐾 **Zweites Spiel im selben Repo:** [Die Pfoten-Patrouille](https://schmuckercopjim-cpu.github.io/SNAKE-GAME/pfoten-patrouille/) – Comic-Jump'n'Run (Ordner `pfoten-patrouille/`)
+🐾 **…und in 3D, mitten in Klosterneuburg:** [Die Pfoten-Patrouille 3D](https://schmuckercopjim-cpu.github.io/SNAKE-GAME/pfoten-patrouille-3d/) (Ordner `pfoten-patrouille-3d/`)
 
 ---
 

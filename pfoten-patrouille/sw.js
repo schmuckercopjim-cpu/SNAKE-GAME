@@ -45,7 +45,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('pfoten-patrouille-') && k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (/^pfoten-patrouille-\d/.test(k) && k !== CACHE) await caches.delete(k);   // nur eigene Versionen, nicht die 3D-Version
     await self.clients.claim();
   })());
 });
